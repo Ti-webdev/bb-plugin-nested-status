@@ -1,8 +1,19 @@
+## See which threads need you
+
+Collapsed folders count running threads and items that need attention, including
+those in subfolders. Questions and errors appear first. Filter by status or
+hide a status while keeping your current thread visible. Search titles and
+messages across active and archived threads to find a conversation and its folder.
+
 ## Keep work organized by topic
 
 Create folders and subfolders for clients, operations, and personal work. A
 folder can hold threads from different BB projects and shortcuts for starting
 new threads in those projects. Each conversation opens in its original workspace.
+
+Use **Organize into folders** to link unassigned projects to folders with matching
+names. Threads follow matching subfolders by title or checkout name. Manual
+assignments take precedence.
 
 Start a conversation from a folder’s **New thread here** action. BB opens its
 composer with the destination folder shown above the prompt. You can choose a
@@ -16,8 +27,8 @@ Pinned threads appear in their folder, in each ancestor folder, and in
 
 ## Switch views from the sidebar
 
-Choose **Nested Folders** in Settings → Appearance → Sidebar. Use **Sidebar
-views** in the footer to switch between Nested Folders, Recent Activity, and
+Choose **Nested Status** in Settings → Appearance → Sidebar. Use **Sidebar
+views** in the footer to switch between Nested Status, Recent Activity, and
 BB’s native Projects and Sections views. Recent Activity orders threads across
 projects by their latest activity and offers Active, Archived, and All filters.
 Folder assignments sync through your BB server. Expanded folders are remembered

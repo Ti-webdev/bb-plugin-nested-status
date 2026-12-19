@@ -5,7 +5,9 @@ import plugin from "../server.ts";
 async function setup(records = []) {
   let stored = structuredClone(records);
   let rpc;
+  const events = {};
   await plugin({
+    events: { on(name, handler) { events[name] = handler; } },
     storage: {
       kv: {
         get: async () => structuredClone(stored),
@@ -16,8 +18,18 @@ async function setup(records = []) {
     rpc: { register(_contract, handlers) { rpc = handlers; } },
     cli: { register() {} },
   });
-  return rpc;
+  return { ...rpc, events };
 }
+
+test('archiving remembers automatic subfolders and preserves manual placement after project moves', async () => {
+  const rpc = await setup([{ id: 'root', name: 'Work', projectIds: ['p'], threadIds: ['manual'] },
+    { id: 'sub', name: 'Tools', parentId: 'root', projectIds: [] }]);
+  for (const id of ['manual', 'auto', 'auto']) {
+    await rpc.events['thread.archived']({ thread: { id, projectId: 'p', title: 'Tools setup' } });
+  }
+  await rpc.project_assign({ projectId: 'p', folderId: null });
+  assert.deepEqual((await rpc.folders_list()).folders.map(f => f.threadIds), [['manual'], ['auto']]);
+});
 
 test("existing folders retain their project assignments and accept nested folders", async () => {
   const rpc = await setup([{ id: "personal", name: "Personal", projectIds: ["hibe"] }]);

@@ -1,31 +1,33 @@
 {
-  "name": "bb-plugin-nested-sidebar-folders",
-  "version": "0.3.0",
+  "name": "bb-plugin-nested-status",
+  "version": "0.4.0",
   "type": "module",
   "description": "Organize BB threads and project shortcuts in a dedicated nested folder view.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/PvUtrix/bb-plugin-nested-sidebar-folders.git"
+    "url": "git+https://github.com/Ti-webdev/bb-plugin-nested-status.git"
   },
-  "homepage": "https://github.com/PvUtrix/bb-plugin-nested-sidebar-folders#readme",
+  "homepage": "https://github.com/Ti-webdev/bb-plugin-nested-status#readme",
   "bugs": {
-    "url": "https://github.com/PvUtrix/bb-plugin-nested-sidebar-folders/issues"
+    "url": "https://github.com/Ti-webdev/bb-plugin-nested-status/issues"
   },
   "keywords": [
     "bb-plugin",
     "sidebar",
     "folders",
     "threads",
-    "pins"
+    "pins",
+    "search",
+    "status-filters"
   ],
   "engines": {
     "bb": ">=0.51",
     "bbPluginSdk": ">=0.6.216"
   },
   "bb": {
-    "name": "Nested Sidebar Folders",
-    "description": "Start, move, and reorder threads in nested folders. Keep pins visible and switch between folder, project, section, and recent views.",
+    "name": "Nested Status",
+    "description": "Organize threads in nested folders, spot requests for input, and search active and archived conversations across projects.",
     "branding": {
       "icon": "Folder"
     },
@@ -56,8 +58,7 @@
       "./screenshots/folder-menu.jpg",
       "./screenshots/folder-composer.jpg",
       "./screenshots/thread-menu.jpg",
-      "./screenshots/move-to-folder-menu.jpg",
-      "./screenshots/sidebar-views-menu.jpg"
+      "./screenshots/move-to-folder-menu.jpg"
     ]
   },
   "scripts": {

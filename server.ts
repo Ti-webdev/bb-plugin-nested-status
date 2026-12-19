@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { projectPlacement } from "./lib/folder-pins.ts";
 
 const folderSchema = z.object({
   id: z.string(),
@@ -211,8 +212,8 @@ export default async function plugin(bb: BbPluginApi) {
       });
     }
     const providers: Record<SidebarView, string> = {
-      folders: "nested-sidebar-folders/folders",
-      recent: "nested-sidebar-folders/recent",
+      folders: "nested-status/folders",
+      recent: "nested-status/recent",
       projects: "thread-list/thread-list",
       sections: "thread-list/thread-list",
     };
@@ -222,6 +223,21 @@ export default async function plugin(bb: BbPluginApi) {
     }
     return { ok: true };
   }
+
+  // Freeze automatic placement too, including archives made outside this sidebar.
+  bb.events.on("thread.archived", async ({ thread }) => {
+    const environment = thread.environmentId
+      ? await bb.sdk.environments.get({ environmentId: thread.environmentId }).catch(() => null)
+      : null;
+    await mutate(async () => {
+      const folders = await read();
+      if (folders.some(folder => folder.threadIds.includes(thread.id))) return;
+      const target = projectPlacement(folders)(thread.projectId, thread.title ?? thread.titleFallback ?? "", environment?.path);
+      if (!target) return;
+      target.threadIds.push(thread.id);
+      await write(folders);
+    });
+  });
 
   bb.rpc.register(rpcContract, {
     view_set: ({ view }) => mutate(() => setView(view)),
@@ -241,35 +257,35 @@ export default async function plugin(bb: BbPluginApi) {
 
   const usage = [
     "Usage:",
-    "  bb nested-sidebar-folders list [--json]",
-    "  bb nested-sidebar-folders create <name> [--parent <folder-id>]",
-    "  bb nested-sidebar-folders reparent <folder-id> <parent-id|none>",
-    "  bb nested-sidebar-folders assign-thread <thread-id> <folder-id|none>",
-    "  bb nested-sidebar-folders rename <folder-id> <name>",
-    "  bb nested-sidebar-folders delete <folder-id>",
-    "  bb nested-sidebar-folders move <folder-id> up|down",
-    "  bb nested-sidebar-folders assign <project-id> <folder-id|none>",
+    "  bb nested-status list [--json]",
+    "  bb nested-status create <name> [--parent <folder-id>]",
+    "  bb nested-status reparent <folder-id> <parent-id|none>",
+    "  bb nested-status assign-thread <thread-id> <folder-id|none>",
+    "  bb nested-status rename <folder-id> <name>",
+    "  bb nested-status delete <folder-id>",
+    "  bb nested-status move <folder-id> up|down",
+    "  bb nested-status assign <project-id> <folder-id|none>",
   ].join("\n");
 
   bb.cli.register({
-    name: "nested-sidebar-folders",
+    name: "nested-status",
     summary: "Group sidebar projects into collapsible folders",
     commands: [
-      { name: "list", summary: "List folders and their projects", usage: "bb nested-sidebar-folders list [--json]" },
-      { name: "create", summary: "Create a folder", usage: "bb nested-sidebar-folders create <name>" },
-      { name: "reparent", summary: "Move a folder under another folder", usage: "bb nested-sidebar-folders reparent <folder-id> <parent-id|none>" },
-      { name: "assign-thread", summary: "File a thread reference", usage: "bb nested-sidebar-folders assign-thread <thread-id> <folder-id|none>" },
-      { name: "rename", summary: "Rename a folder", usage: "bb nested-sidebar-folders rename <folder-id> <name>" },
+      { name: "list", summary: "List folders and their projects", usage: "bb nested-status list [--json]" },
+      { name: "create", summary: "Create a folder", usage: "bb nested-status create <name>" },
+      { name: "reparent", summary: "Move a folder under another folder", usage: "bb nested-status reparent <folder-id> <parent-id|none>" },
+      { name: "assign-thread", summary: "File a thread reference", usage: "bb nested-status assign-thread <thread-id> <folder-id|none>" },
+      { name: "rename", summary: "Rename a folder", usage: "bb nested-status rename <folder-id> <name>" },
       {
         name: "delete",
         summary: "Delete a folder (its projects become unfiled)",
-        usage: "bb nested-sidebar-folders delete <folder-id>",
+        usage: "bb nested-status delete <folder-id>",
       },
-      { name: "move", summary: "Move a folder up or down", usage: "bb nested-sidebar-folders move <folder-id> up|down" },
+      { name: "move", summary: "Move a folder up or down", usage: "bb nested-status move <folder-id> up|down" },
       {
         name: "assign",
         summary: "Put a project in a folder, or none to unfile it",
-        usage: "bb nested-sidebar-folders assign <project-id> <folder-id|none>",
+        usage: "bb nested-status assign <project-id> <folder-id|none>",
       },
     ],
     async run(argv) {
@@ -278,13 +294,26 @@ export default async function plugin(bb: BbPluginApi) {
       const ok = (stdout: string) => ({ exitCode: 0, stdout });
       const fail = (stderr: string) => ({ exitCode: 1, stderr });
       const unknownFolder = (id: string) =>
-        fail(`No folder with id ${id}. Run "bb nested-sidebar-folders list" to see ids.`);
+        fail(`No folder with id ${id}. Run "bb nested-status list" to see ids.`);
 
       switch (command) {
         case undefined:
         case "help":
         case "--help":
           return ok(usage);
+        case "import": {
+          if (await bb.storage.kv.get(KV_KEY) != null) return fail("Folder storage already initialized");
+          const folders = z.array(folderSchema.extend({ name: nameSchema })).parse(JSON.parse(args[0]));
+          const ids = new Set<string>();
+          for (const folder of folders) {
+            if (ids.has(folder.id) || (folder.parentId !== null && !ids.has(folder.parentId))) {
+              return fail("Expected unique IDs and parents before children");
+            }
+            ids.add(folder.id);
+          }
+          await write(folders);
+          return ok("Imported folders");
+        }
         case "list": {
           const folders = await read();
           const projects = await bb.sdk.projects.list({ includePersonal: true });

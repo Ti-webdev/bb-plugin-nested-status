@@ -1,4 +1,4 @@
-# Nested Sidebar Folders
+# Nested Status
 
 Organize threads and project shortcuts in a dedicated BB sidebar. Folders can contain subfolders, threads, and project shortcuts.
 
@@ -6,33 +6,49 @@ Organize threads and project shortcuts in a dedicated BB sidebar. Folders can co
 
 *Example workspace with fictional projects and threads.*
 
-Click a folder to fold or unfold its contents. A folded folder shows a dot when a thread anywhere beneath it needs you.
+Folded folders show running (▶) and attention (!) counts including subfolders. Questions and errors appear first. Completed threads keep their position before and after reading.
 
 ## Install
 
-Search for **Nested Sidebar Folders** in the BB Community marketplace after
+Search for **Nested Status** in the BB Community marketplace after
 the release is listed. You can also install the tagged release from GitHub.
 
 ```sh
-bb plugin install git:https://github.com/PvUtrix/bb-plugin-nested-sidebar-folders.git@v0.3.0
+bb plugin install nested-status@bb-community
 ```
 
 Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later.
 
 ## Use
 
-Select **Nested Folders** under **Settings → Appearance → Sidebar**, or use
-**Sidebar views** in the sidebar footer to switch between Nested Folders,
+Select **Nested Status** under **Settings → Appearance → Sidebar**, or use
+**Sidebar views** in the sidebar footer to switch between Nested Status,
 Recent Activity, Projects, and Sections. Recent Activity shows one list, newest
 activity first, with Active, Archived, and All filters. Projects and Sections
 use BB's bundled thread list.
 
-The Nested Folders list shows threads at their explicitly filed locations.
-Unfiled threads appear together below the folders. Project entries are
-shortcuts for starting threads in those projects.
+In Nested Status and Recent Activity, choosing a status replaces the previous
+selection. Hover over a status and click the eye on its right to hide or restore
+threads with that status. The open thread stays visible even if its status differs.
+Only statuses with visible threads appear,
+and empty statuses are deselected automatically. Press **All** to reset. Archived threads
+are available through **Archived** in Recent Activity.
 
+Search titles and messages across active and archived chats in either sidebar view.
+Results show the folder path. Press Escape to return to the list. Archiving saves
+the current folder, including automatic placement, for later restoration.
+
+Hover over a top-level folder and click **Organize into folders (all projects)** to the right of its menu to link unassigned projects to
+existing folders with matching names. Duplicate folder names are skipped.
+Within a project, a unique subfolder name in the thread title takes priority
+over a match in the checkout directory name. Ambiguous matches stay at the parent.
+Manual assignments override both rules. Removing a manual
+assignment restores project placement. Threads without either go to Unfiled.
+Project entries also serve as shortcuts for starting threads.
+
+- Drag a thread title into the message composer to mention it without moving the thread.
 - Drag a thread above or below another thread to set its position, including across folders. Drop it on a folder heading to file it at the end of that folder. Drag between pinned rows to update their shared order.
-- Choose **New thread here** in a folder’s **⋯** menu. The composer shows the destination above the prompt. Pick a project or personal workspace, then send to create the thread in that folder.
+- Click **+** beside a folder’s **⋯** menu or choose **New thread here** from that menu. The composer shows the destination above the prompt. Pick a project or personal workspace, then send to create the thread in that folder.
 - A folder’s **⋯** menu has **Collapse all** and **Expand all** for that folder and its subfolders.
 - Use **New folder** at the end of the list, or **New subfolder** in a folder's menu.
 - Use **Move to folder** from a thread’s **⋯** menu in any sidebar view. Choose a folder by its full path or choose **Unfiled** to remove the assignment.
@@ -59,10 +75,6 @@ shortcuts for starting threads in those projects.
 
 <img src="screenshots/move-to-folder-menu.jpg" width="690" alt="Move to folder submenu with a folder-plus icon, New folder, and Work / Engineering / Releases selected">
 
-**Sidebar views** · Switch views from the sidebar footer.
-
-<img src="screenshots/sidebar-views-menu.jpg" width="405" alt="Sidebar views menu showing Nested Folders, Recent Activity, Projects, and Sections">
-
 ## Storage
 
 - Folders and their projects: plugin storage on the BB server. All clients
@@ -78,7 +90,7 @@ npm run check
 npm test
 npm run build
 bb plugin install .
-bb plugin reload nested-sidebar-folders
+bb plugin reload nested-status
 ```
 
 ## Nested folders and thread links
@@ -90,9 +102,9 @@ A thread link opens the original thread in its project. Removing the link
 leaves the thread in BB.
 
 ```sh
-bb nested-sidebar-folders create "Infrastructure" --parent <folder-id>
-bb nested-sidebar-folders reparent <folder-id> <parent-id|none>
-bb nested-sidebar-folders assign-thread <thread-id> <folder-id|none>
+bb nested-status create "Infrastructure" --parent <folder-id>
+bb nested-status reparent <folder-id> <parent-id|none>
+bb nested-status assign-thread <thread-id> <folder-id|none>
 ```
 
 Reordering applies within each folder's siblings. Deleting a folder promotes
@@ -107,4 +119,4 @@ Unpinning from any copy clears the pin at every level.
 
 ## License
 
-MIT. Based on [Simple Sidebar Folders](https://github.com/chug2k/bb-plugin-simple-sidebar-folders) by Charles Lee.
+MIT. Adapted from [Nested Sidebar Folders](https://github.com/PvUtrix/bb-plugin-nested-sidebar-folders), including its example screenshots, and [Simple Sidebar Folders](https://github.com/chug2k/bb-plugin-simple-sidebar-folders) by Charles Lee.

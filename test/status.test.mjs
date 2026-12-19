@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { state, attentionFirst, availableStatuses, folderCounts, matchesStatus } from '../lib/status.ts';
+
+test('empty statuses disappear without hiding other choices or leaving a stale filter', () => {
+  const rows = [{ runtimeStatus: 'active' }, { runtimeStatus: 'error' },
+    { isHidden: true, runtimeStatus: 'pending' }, { isArchived: true }];
+  const { options, value } = availableStatuses(rows, 'Error');
+  assert.deepEqual(options.map(s => s.label), ['Running', 'Error']);
+  assert.equal(value, 'Error');
+  assert.deepEqual(availableStatuses(rows.slice(2), value), { options: [], value: '' });
+});
+
+test('only the current status matches until reset', () => {
+  const running = { runtimeStatus: 'active' };
+  const waiting = { ...running, id: 'open', hasPendingInteraction: true };
+  const failed = { runtimeStatus: 'error' };
+  const archived = { ...failed, isArchived: true };
+  const rows = [running, waiting, failed, archived];
+  const visible = (selected, activeId = null, hidden = []) => rows.filter(t => matchesStatus(t, selected, activeId, hidden));
+  assert.deepEqual(visible('', 'open', ['Error', 'Awaiting input']), [running, waiting, archived]);
+  assert.deepEqual(visible('', null, ['Awaiting input']), [running, failed, archived]);
+  assert.deepEqual(visible('Error', 'open'), [waiting, failed]);
+  assert.deepEqual(visible('Running'), [running]);
+  assert.deepEqual(visible('Error'), [failed]);
+  assert.deepEqual(visible(''), rows);
+});
+
+test('waiting beats running, equal ranks keep manual order, nested pins count once', () => {
+  const idle = { runtimeStatus: 'idle', activity: {} };
+  const running = { ...idle, runtimeStatus: 'active', isPinned: true };
+  const waiting = { ...running, hasPendingInteraction: true };
+  const rows = [idle, running, { ...idle, indicator: 'unread-success' }, { runtimeStatus: 'error' }, waiting];
+  const tree = [{folder: { id: 'root', threadIds: [4] }}, {folder: { id: 'sub', parentId: 'root', threadIds: [0,1,2,3,5] }}];
+  assert.deepEqual(folderCounts(tree, new Map(rows.entries())).get('root'), { running: 1, attention: 3, total: 5 });
+  const onlyIdle = new Map([[0, idle]]);
+  assert.equal(folderCounts(tree, onlyIdle).get('root').total, 1);
+  const before = rows.toSorted(attentionFirst);
+  assert.deepEqual(before.map(t => state(t).label), ['Awaiting input','Error','Idle','Running','Completed']);
+  rows[2].indicator = null;
+  assert.deepEqual(rows.toSorted(attentionFirst), before);
+});
