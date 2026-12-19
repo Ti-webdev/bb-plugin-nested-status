@@ -2,7 +2,7 @@
 
 Organize threads and project shortcuts in a dedicated BB sidebar. Folders can contain subfolders, threads, and project shortcuts.
 
-<img src="screenshots/nested-folders.jpg" width="405" alt="BB sidebar with Codex, Claude Code, and Pi icons beside fictional threads in three levels of folders">
+<img src="screenshots/tree-en.png" width="446" alt="Nested Status showing thread statuses, filters and counts for collapsed folders">
 
 *Example workspace with fictional projects and threads.*
 
@@ -61,7 +61,11 @@ Project entries also serve as shortcuts for starting threads.
 
 **Folder menu** · Start a thread here, create a subfolder, or collapse an entire branch.
 
-<img src="screenshots/folder-menu.jpg" width="620" alt="Work folder menu with New thread here, Collapse all, Expand all, and New subfolder">
+<img src="screenshots/menu-en.png" width="446" alt="Atlas folder menu with thread and subfolder actions">
+
+**Search** · Find active and archived threads together.
+
+<img src="screenshots/search-en.png" width="446" alt="Search results for release in active and archived threads">
 
 **New thread here** · The composer shows the destination folder above the prompt.
 

@@ -761,7 +761,7 @@ function ThreadRow({
         thread={thread}
         trigger={(props) => (
           <button {...props} type="button" aria-label={`Actions for ${thread.displayTitle}`}
-            className="shrink-0 rounded p-0.5 text-subtle-foreground opacity-0 group-hover/thread:opacity-100 focus:opacity-100 pointer-coarse:opacity-100">
+            className={cn(props.className, "shrink-0 rounded p-0.5 text-subtle-foreground opacity-0 group-hover/thread:opacity-100 focus:opacity-100 pointer-coarse:opacity-100")}>
             <Icon name="MoreHorizontal" className="size-3.5" aria-hidden="true" />
           </button>
         )}

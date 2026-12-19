@@ -54,11 +54,9 @@
   "bbMarketplace": {
     "category": "thread-management",
     "screenshots": [
-      "./screenshots/nested-folders.jpg",
-      "./screenshots/folder-menu.jpg",
-      "./screenshots/folder-composer.jpg",
-      "./screenshots/thread-menu.jpg",
-      "./screenshots/move-to-folder-menu.jpg"
+      "./screenshots/tree-en.png",
+      "./screenshots/menu-en.png",
+      "./screenshots/search-en.png"
     ]
   },
   "scripts": {
