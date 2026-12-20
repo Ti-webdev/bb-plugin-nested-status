@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-nested-status",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Organize BB threads and project shortcuts in a dedicated nested folder view.",
   "license": "MIT",
@@ -27,7 +27,7 @@
   },
   "bb": {
     "name": "Nested Status",
-    "description": "Organize threads in nested folders, spot requests for input, and search active and archived conversations across projects.",
+    "description": "Organize threads in nested folders, optionally file them by topic with AI, hide empty folders and search active and archived chats.",
     "branding": {
       "icon": "Folder"
     },

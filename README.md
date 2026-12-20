@@ -21,6 +21,8 @@ Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later.
 
 ## Use
 
+Folder counts include visible threads in subfolders, not archived threads or project shortcuts. Turn off **Hide empty folders** in Settings → Plugins → Nested Status to see empty folders and those containing only archived threads.
+
 Select **Nested Status** under **Settings → Appearance → Sidebar**, or use
 **Sidebar views** in the sidebar footer to switch between Nested Status,
 Recent Activity, Projects, and Sections. Recent Activity shows one list, newest
@@ -50,6 +52,7 @@ Project entries also serve as shortcuts for starting threads.
 - Drag a thread above or below another thread to set its position, including across folders. Drop it on a folder heading to file it at the end of that folder. Drag between pinned rows to update their shared order.
 - Click **+** beside a folder’s **⋯** menu or choose **New thread here** from that menu. The composer shows the destination above the prompt. Pick a project or personal workspace, then send to create the thread in that folder.
 - A folder’s **⋯** menu has **Collapse all** and **Expand all** for that folder and its subfolders.
+- Hover over a folder and click **Archive** to the right of **⋯** to review and archive matching threads directly in that folder, excluding subfolders.
 - Use **New folder** at the end of the list, or **New subfolder** in a folder's menu.
 - Use **Move to folder** from a thread’s **⋯** menu in any sidebar view. Choose a folder by its full path or choose **Unfiled** to remove the assignment.
 - Choose **New folder…** in **Move to folder**, enter a name, and choose a parent folder or **Top level**. **Create and move** creates the folder and files the thread in it.
@@ -79,6 +82,11 @@ Project entries also serve as shortcuts for starting threads.
 
 <img src="screenshots/move-to-folder-menu.jpg" width="690" alt="Move to folder submenu with a folder-plus icon, New folder, and Work / Engineering / Releases selected">
 
+## Optional folder agent
+
+In **Settings → Plugins → Nested Status**, enable automatic filing after pausing any other filing automation. After a user turn finishes, the agent classifies a visible top-level chat by title and reuses or creates a topic under its project. Existing explicit assignments stay put. This does not bulk-process old chats.
+
+Choose the current chat model or select a provider and model manually. The BB server needs an authenticated Codex, Pi or OMP CLI. The selected provider receives the title, topic names and naming instructions; usage may incur charges. Unsupported chat models are skipped. Disable folder creation to restrict filing to existing project topics.
 ## Storage
 
 - Folders and their projects: plugin storage on the BB server. All clients

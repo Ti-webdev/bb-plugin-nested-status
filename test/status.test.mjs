@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { state, attentionFirst, availableStatuses, folderCounts, matchesStatus } from '../lib/status.ts';
 
+test('empty and archived-only branches count zero, restored chats keep their ancestors visible', () => {
+  const tree = [
+    { folder: { id: 'root', projectIds: ['project'], threadIds: [] } },
+    { folder: { id: 'empty', parentId: 'root', threadIds: [] } },
+    { folder: { id: 'child', parentId: 'root', threadIds: ['archived'] } },
+  ];
+  const threads = new Map([['archived', { isArchived: true, runtimeStatus: 'idle', activity: {} }]]);
+  assert.deepEqual([...folderCounts(tree, threads).values()].map(c => c.total), [0, 0, 0]);
+  threads.get('archived').isArchived = false;
+  assert.deepEqual([...folderCounts(tree, threads).values()].map(c => c.total), [1, 0, 1]);
+});
+
 test('empty statuses disappear without hiding other choices or leaving a stale filter', () => {
   const rows = [{ runtimeStatus: 'active' }, { runtimeStatus: 'error' },
     { isHidden: true, runtimeStatus: 'pending' }, { isArchived: true }];

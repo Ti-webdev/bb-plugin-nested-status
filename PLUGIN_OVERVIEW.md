@@ -34,7 +34,16 @@ projects by their latest activity and offers Active, Archived, and All filters.
 Folder assignments sync through your BB server. Expanded folders are remembered
 on each client.
 
+## Archive and hide empty folders
+
+Use the archive button beside a folder’s menu to review and archive matching threads directly in that folder. Archived threads do not count toward folder totals. Empty branches are hidden by default. Turn off **Hide empty folders** to manage them.
+
+## Optional AI filing
+
+Enable **Automatically organize chats with an agent** in Settings → Plugins → Nested Status. Pause any other filing automation first. After a user turn finishes, the agent uses the title of a visible top-level chat to pick a topic under its project. It can create missing folders or use existing ones only.
+
+The agent does not scan old chats on a schedule or move explicitly filed threads, including those assigned by earlier automations. An unfiled chat needs a title and a new completed turn. Unsupported models are skipped. If the CLI times out after 60 seconds, the chat stays where it is.
+
 ## Requirements
 
-Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later. The plugin uses
-your existing BB installation and requires no external service or account.
+Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later. AI filing is off by default. It requires an authenticated Codex, Pi or OMP CLI on the BB server. Choose the chat model or a separate model. The provider receives the chat title, topic names and naming instructions. Usage may incur charges.

@@ -6,6 +6,7 @@ import {
   experimental_NewThreadComposer as NewThreadComposer,
   experimental_useProviders,
   experimental_useSidebarThreads,
+  experimental_useThreadRequests,
   experimental_useSidebarThreadSplit,
   experimental_ProviderIcon as ProviderIcon,
   experimental_ThreadActionsMenu as ThreadActionsMenu,
@@ -17,6 +18,9 @@ import {
   useRealtimeConnectionState,
   useRpc,
   useSdk,
+  useSettings,
+  experimental_ProviderModelPicker as Picker,
+  type ExperimentalProviderModelPickerValue as Model,
 } from "@get-bb/plugin-sdk/app";
 import type {
   ExperimentalSidebarFooterDisclosureProps,
@@ -322,17 +326,19 @@ function FolderHeader({
   onToggle,
   onNewThread,
   onOpenMenu,
+  onArchive,
   onDistribute,
   onRename,
   onCancelRename,
 }: {
   folder: Folder;
   collapsed: boolean;
-  counts: { running: number; attention: number };
+  counts: { running: number; attention: number; total: number };
   editing: boolean;
   onToggle: () => void;
   onNewThread: () => void;
   onOpenMenu: (anchor: DOMRect) => void;
+  onArchive: () => void;
   onDistribute?: () => void;
   onRename: (name: string) => void;
   onCancelRename: () => void;
@@ -352,7 +358,7 @@ function FolderHeader({
       )}
       {collapsed ? (
         <span className="shrink-0 normal-case tracking-normal text-subtle-foreground tabular-nums">
-          {folder.projectIds.length + folder.threadIds.length}
+          {counts.total}
         </span>
       ) : null}
       {collapsed && counts.running > 0 ? (
@@ -388,6 +394,10 @@ function FolderHeader({
         className={actionClass}
       >
         <Icon name="MoreHorizontal" className="size-3.5" aria-hidden="true" />
+      </button>
+      <button type="button" className={actionClass} onClick={onArchive}
+        title="Archive threads in this folder" aria-label={`Archive threads in “${folder.name}”`}>
+        <Icon name="Archive" className="size-3.5" aria-hidden="true" />
       </button>
       {folder.parentId === null && (
         <button type="button" className={actionClass} disabled={!onDistribute} onClick={onDistribute}
@@ -942,11 +952,15 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const [namingParent, setNamingParent] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [hoverFolderId, setHoverFolderId] = useState<string | null>(null);
+  const { requestArchive } = experimental_useThreadRequests();
+  const archiveDialog = useRef<HTMLDialogElement>(null);
+  const [archiveTarget, setArchiveTarget] = useState<{ name: string; ids: string[] } | null>(null);
 
   const activeThreads = threads.filter((thread) => !thread.isArchived && !thread.isHidden);
   const filters = useStatusFilter();
   const statusFilter = filters.value;
   const filtering = !!statusFilter || filters.hidden.length > 0;
+  const hideEmpty = useSettings().values?.hideEmptyFolders === true;
   const matching = filtering ? activeThreads.filter((t) => matchesStatus(t, statusFilter, activeThreadId, filters.hidden)) : activeThreads;
   const byId = new Map(matching.map((thread) => [thread.id, thread]));
   const draggedThread = draggedId === null ? undefined : byId.get(draggedId);
@@ -1055,7 +1069,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
           {pinned.sort(attentionFirst).map((thread) => row(thread, true))}
         </ThreadGroup>
       )}
-      {tree.filter(({ visible, folder }) => visible && (!filtering || counts.get(folder.id)!.total > 0)).map(({ folder, depth }) => {
+      {tree.filter(({ visible, folder }) => visible && (!(filtering || hideEmpty) || counts.get(folder.id)!.total > 0)).map(({ folder, depth }) => {
         const isCollapsed = collapsed.has(folder.id);
         const pinIds = pinsByFolder.get(folder.id) ?? [];
         const direct = new Set(folder.threadIds.filter(id => filedIds.has(id)));
@@ -1095,6 +1109,11 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
                 onToggle={() => toggle(folder.id)}
                 onNewThread={() => newThreadIn(folder.id)}
                 onOpenMenu={(anchor) => setMenu({ folderId: folder.id, anchor })}
+                onArchive={() => {
+                  const ids = folder.threadIds.filter(id => byId.has(id));
+                  setArchiveTarget({ name: folder.name, ids });
+                  archiveDialog.current?.showModal();
+                }}
                 onDistribute={distributing || status !== "ready" ? undefined : distribute}
                 onRename={(name) => {
                   setEditingId(null);
@@ -1152,6 +1171,18 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
         </ThreadGroup>
       )}
       <NewFolderRow onCreate={createFolder} />
+      <dialog ref={archiveDialog} aria-label="Archive folder threads" onClose={() => setArchiveTarget(null)}
+        className="fixed inset-0 m-auto w-11/12 max-w-sm rounded-lg border border-border bg-popover p-4 text-sm text-popover-foreground shadow-lg backdrop:bg-black/40">
+        {archiveTarget && <form method="dialog">
+          <p>{archiveTarget.ids.length ? `Archive ${archiveTarget.ids.length} threads in “${archiveTarget.name}”?` : `No matching threads in “${archiveTarget.name}”.`}</p>
+          <p className="my-2 text-xs text-subtle-foreground">Only threads matching the current filters are included. The folder and subfolders stay in place.</p>
+          <div className="flex justify-end gap-2">
+            <button className="rounded-md px-3 py-1.5 hover:bg-state-hover">Cancel</button>
+            {archiveTarget.ids.length > 0 && <button type="button" className="rounded-md bg-primary px-3 py-1.5 text-primary-foreground"
+              onClick={() => { archiveDialog.current?.close(); void requestArchive(archiveTarget.ids); }}>Archive</button>}
+          </div>
+        </form>}
+      </dialog>
       {(distributing || distribution) && <p role="status" className="px-1 text-xs text-subtle-foreground">
         {distributing ? "Organizing…" : distribution}
       </p>}
@@ -1246,7 +1277,36 @@ function RecentActivity({ activeThreadId, onNavigate }: PluginThreadListProps) {
   );
 }
 
+function OrganizerSettings() {
+  const { values } = useSettings();
+  const rpc = useRpc<typeof rpcContract>();
+  const [model, setModel] = useState<Model>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => { rpc.call('modelGet').then(setModel, () => setError(true)); }, [rpc]);
+  async function change(next: Model) {
+    setSaving(true);
+    try {
+      const { providerId } = next;
+      if (providerId !== 'codex' && providerId !== 'pi' && providerId !== 'acp-omp') {
+        setError(true);
+        return;
+      }
+      setModel(await rpc.call('modelSet', { ...next, providerId }));
+      setError(false);
+    } catch { setError(true); }
+    finally { setSaving(false); }
+  }
+  return <>
+    <p>Requires Codex, Pi or OMP installed and signed in on the BB server. Model usage may incur charges.</p>
+    {values?.currentModel ? <p>Uses each chat’s model. Unsupported models are skipped.</p>
+      : model && <Picker value={model} onChange={change} allowProviderChange align="start" disabled={saving} />}
+    {error && <p role="alert">Choose a supported provider and model. Settings could not be loaded or saved.</p>}
+  </>;
+}
+
 export default definePluginApp((app) => {
+  app.slots.settingsSection({ id: 'organizer', title: 'Folder agent', component: OrganizerSettings });
   app.slots.navPanel({
     id: FOLDER_COMPOSER_PATH,
     path: FOLDER_COMPOSER_PATH,

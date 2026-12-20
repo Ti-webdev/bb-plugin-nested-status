@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { projectPlacement } from "./lib/folder-pins.ts";
+import { classify, fileTopic, selection } from './lib/organizer.ts';
 
 const folderSchema = z.object({
   id: z.string(),
@@ -29,6 +30,8 @@ const threadPositionSchema = z.object({
 });
 
 export const rpcContract = defineRpcContract({
+  modelGet: { input: z.null(), output: selection },
+  modelSet: { input: selection, output: selection },
   view_set: {
     input: z.object({ view: viewSchema }),
     output: z.object({ ok: z.boolean() }),
@@ -197,6 +200,66 @@ export default async function plugin(bb: BbPluginApi) {
     return result;
   }
 
+  const settings = bb.settings.define({
+    hideEmptyFolders: { type: 'boolean', label: 'Hide empty folders', default: true,
+      description: 'Hide folders with no non-archived threads in them or their subfolders. Turn off to manage empty folders.' },
+    autoFile: { type: 'boolean', label: 'Automatically organize chats with an agent', default: false,
+      description: 'After a user turn, send the thread title and project topic names to the selected CLI. Disable other filing automations first.' },
+    currentModel: { type: 'boolean', label: 'Use current chat model', default: true },
+    createTopics: { type: 'boolean', label: 'Create missing project and topic folders', default: true },
+    naming: { type: 'string', label: 'Topic naming instructions', default: 'Use short topic names in the language of the thread title.', experimental_schema: z.string().max(500) },
+  });
+  const modelGet = async () => selection.parse(await bb.storage.kv.get('organizerModel') ?? {
+    providerId: 'codex', model: 'gpt-6.3-astra', reasoningLevel: 'low',
+  });
+  let prefs = await settings.get();
+  const turns = new Map<string, { project: string; choice?: z.infer<typeof selection> }>();
+  const active = new Map<string, AbortController>();
+  function cancel() {
+    turns.clear();
+    for (const job of active.values()) job.abort();
+  }
+  bb.onDispose(cancel);
+  settings.onChange(next => { prefs = next; cancel(); });
+  bb.experimental_hooks.on('message.dispatch', ({ thread, project, initiator, requestedExecution, attempt }) => {
+    if (prefs.autoFile && attempt === 'start-turn' && initiator === 'user' && !thread.parentThreadId && !thread.originPluginId && thread.visibility === 'visible') {
+      const choice = selection.safeParse({ ...requestedExecution, reasoningLevel: requestedExecution.reasoningLevel ?? '', serviceTier: requestedExecution.serviceTier ?? undefined });
+      turns.set(thread.id, { project: project.name, choice: choice.data });
+    }
+    return { action: 'proceed' };
+  });
+  for (const event of ['thread.failed', 'thread.deleted', 'thread.archived'] as const) {
+    bb.events.on(event, ({ thread }) => { turns.delete(thread.id); active.get(thread.id)?.abort(); });
+  }
+  bb.events.on('thread.idle', async ({ thread }) => {
+    const { id, projectId } = thread;
+    const turn = turns.get(id);
+    turns.delete(id);
+    const title = thread.title?.trim();
+    if (!turn || !title || active.has(id) || thread.archivedAt || thread.deletedAt || thread.visibility !== 'visible') return;
+    const job = new AbortController();
+    active.set(id, job);
+    try {
+      const folders = await read();
+      if (folders.some(f => f.threadIds.includes(id))) return;
+      const root = folders.find(f => f.projectIds.includes(projectId));
+      const topics = root ? folders.filter(f => f.parentId === root.id && !f.projectIds.length).map(f => f.name) : [];
+      if (!topics.length && !prefs.createTopics) return;
+      const choice = prefs.currentModel ? turn.choice : await modelGet();
+      if (!choice) return bb.log.warn('No supported chat model for filing. Select a manual model in Nested Status.');
+      if (job.signal.aborted) return;
+      const name = await classify(choice, title, topics, prefs.naming, job.signal);
+      await mutate(async () => {
+        const latest = await read();
+        if (job.signal.aborted || !prefs.autoFile) return;
+        if (root && !latest.some(f => f.id === root.id && f.projectIds.includes(projectId))) return;
+        if (fileTopic(latest, projectId, turn.project, id, name, prefs.createTopics)) await write(latest);
+      });
+    } catch {
+      if (!job.signal.aborted) bb.log.warn('Could not classify thread. Check the organizer CLI and model.');
+    } finally { active.delete(id); }
+  });
+
   async function setView(view: SidebarView) {
     const key = "sidebar.threadListProvider";
     const { preferences } = await bb.sdk.system.uiPreferences.list();
@@ -240,6 +303,13 @@ export default async function plugin(bb: BbPluginApi) {
   });
 
   bb.rpc.register(rpcContract, {
+    modelGet,
+    async modelSet(next) {
+      if (prefs.currentModel) throw new Error('Use current chat model is enabled');
+      await bb.storage.kv.set('organizerModel', next);
+      cancel();
+      return next;
+    },
     view_set: ({ view }) => mutate(() => setView(view)),
     folders_list: async () => ({ folders: await read() }),
     folder_create: ({ name, parentId, threadId }) => mutate(() => create(name, parentId, threadId)),

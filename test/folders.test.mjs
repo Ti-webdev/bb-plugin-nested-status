@@ -1,12 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import plugin from "../server.ts";
+import { fileTopic } from '../lib/organizer.ts';
+
+test('agent reuses topics, respects manual moves and can be restricted to existing folders', () => {
+  const folders = [];
+  assert.equal(fileTopic(folders, 'p', 'Work', 'a', 'Design', false), false);
+  assert.deepEqual(folders, []);
+  assert.ok(fileTopic(folders, 'p', 'Work', 'a', 'Design', true));
+  assert.ok(fileTopic(folders, 'p', 'Work', 'b', 'design', false));
+  assert.equal(fileTopic(folders, 'p', 'Work', 'a', 'Other', true), false);
+  assert.deepEqual(folders.map(f => [f.name, f.threadIds]), [['Work', []], ['Design', ['a', 'b']]]);
+  assert.equal(folders[1].parentId, folders[0].id);
+});
 
 async function setup(records = []) {
   let stored = structuredClone(records);
   let rpc;
   const events = {};
   await plugin({
+    settings: { define: () => ({ get: async () => ({ autoFile: false }), onChange() {} }) },
+    experimental_hooks: { on() {} },
+    onDispose() {},
     events: { on(name, handler) { events[name] = handler; } },
     storage: {
       kv: {

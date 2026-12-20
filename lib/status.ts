@@ -53,7 +53,7 @@ export function folderCounts(tree: { folder: Folder }[], threads: Map<string, Th
     const count = counts.get(folder.id)!;
     for (const id of folder.threadIds) {
       const thread = threads.get(id);
-      if (!thread) continue;
+      if (!thread || thread.isArchived || thread.isHidden) continue;
       count.total++;
       const status = state(thread);
       if (status.running) count.running++;
