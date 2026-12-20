@@ -34,7 +34,6 @@ export async function classify(choice: z.infer<typeof selection>, title: string,
 }
 
 export function fileTopic(folders: Folder[], projectId: string, project: string, threadId: string, name: string, allowCreate: boolean) {
-  if (folders.some(f => f.threadIds.includes(threadId))) return false;
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   function add(label: string, parentId: string | null): Folder {
     const folder: Folder = { id: randomUUID().slice(0, 8), name: label, parentId, threadIds: [], projectIds: [] };
@@ -42,6 +41,7 @@ export function fileTopic(folders: Folder[], projectId: string, project: string,
     return folder;
   }
   let root = folders.find(f => f.projectIds.includes(projectId));
+  if (folders.some(f => f !== root && f.threadIds.includes(threadId))) return false;
   if (!root) {
     if (!allowCreate) return false;
     const roots = folders.filter(f => !f.parentId && same(f.name, project));
@@ -51,6 +51,8 @@ export function fileTopic(folders: Folder[], projectId: string, project: string,
   }
   const matches = folders.filter(f => f.parentId === root.id && same(f.name, name));
   if (matches.length > 1 || matches[0]?.projectIds.length || (!matches.length && !allowCreate)) return false;
+  const index = root.threadIds.indexOf(threadId);
+  if (index !== -1) root.threadIds.splice(index, 1);
   (matches[0] ?? add(name, root.id)).threadIds.push(threadId);
   return true;
 }

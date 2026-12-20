@@ -222,7 +222,8 @@ export default async function plugin(bb: BbPluginApi) {
   bb.onDispose(cancel);
   settings.onChange(next => { prefs = next; cancel(); });
   bb.experimental_hooks.on('message.dispatch', ({ thread, project, initiator, requestedExecution, attempt }) => {
-    if (prefs.autoFile && attempt === 'start-turn' && initiator === 'user' && !thread.parentThreadId && !thread.originPluginId && thread.visibility === 'visible') {
+    if (prefs.autoFile && attempt === 'start-turn' && initiator === 'user' && !thread.parentThreadId &&
+        (!thread.originPluginId || thread.originPluginId === 'nested-status') && thread.visibility === 'visible') {
       const choice = selection.safeParse({ ...requestedExecution, reasoningLevel: requestedExecution.reasoningLevel ?? '', serviceTier: requestedExecution.serviceTier ?? undefined });
       turns.set(thread.id, { project: project.name, choice: choice.data });
     }
@@ -241,8 +242,8 @@ export default async function plugin(bb: BbPluginApi) {
     active.set(id, job);
     try {
       const folders = await read();
-      if (folders.some(f => f.threadIds.includes(id))) return;
       const root = folders.find(f => f.projectIds.includes(projectId));
+      if (folders.some(f => f !== root && f.threadIds.includes(id))) return;
       const topics = root ? folders.filter(f => f.parentId === root.id && !f.projectIds.length).map(f => f.name) : [];
       if (!topics.length && !prefs.createTopics) return;
       const choice = prefs.currentModel ? turn.choice : await modelGet();

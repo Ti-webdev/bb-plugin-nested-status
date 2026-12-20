@@ -84,7 +84,7 @@ Project entries also serve as shortcuts for starting threads.
 
 ## Optional folder agent
 
-In **Settings → Plugins → Nested Status**, enable automatic filing after pausing any other filing automation. After a user turn finishes, the agent classifies a visible top-level chat by title and reuses or creates a topic under its project. Existing explicit assignments stay put. This does not bulk-process old chats.
+In **Settings → Plugins → Nested Status**, enable automatic filing after pausing any other filing automation. After a user turn finishes, the agent classifies a visible top-level chat by title and reuses or creates a topic under its project. Chats linked directly to the project root are eligible, including chats created via Nested Status. Manual assignments to subfolders stay put. This does not bulk-process old chats.
 
 Choose the current chat model or select a provider and model manually. The BB server needs an authenticated Codex, Pi or OMP CLI. The selected provider receives the title, topic names and naming instructions; usage may incur charges. Unsupported chat models are skipped. Disable folder creation to restrict filing to existing project topics.
 ## Storage

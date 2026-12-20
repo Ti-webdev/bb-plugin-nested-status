@@ -14,6 +14,17 @@ test('agent reuses topics, respects manual moves and can be restricted to existi
   assert.equal(folders[1].parentId, folders[0].id);
 });
 
+test('only move a root link after a topic is available and preserve manual subfolder links', () => {
+  const root = { id: 'root', name: 'Work', projectIds: ['p'], threadIds: ['a', 'b'], parentId: null };
+  const child = { id: 'sub', name: 'BB', projectIds: [], threadIds: ['manual'], parentId: 'root' };
+  const folders = [root, child];
+  assert.equal(fileTopic(folders, 'p', 'Work', 'b', 'Missing', false), false);
+  assert.equal(fileTopic(folders, 'p', 'Work', 'manual', 'Other', true), false);
+  assert.ok(fileTopic(folders, 'p', 'Work', 'a', 'BB', false));
+  assert.deepEqual(root.threadIds, ['b']);
+  assert.deepEqual(child.threadIds, ['manual', 'a']);
+});
+
 async function setup(records = []) {
   let stored = structuredClone(records);
   let rpc;

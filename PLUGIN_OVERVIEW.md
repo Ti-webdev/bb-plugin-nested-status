@@ -42,7 +42,7 @@ Use the archive button beside a folder’s menu to review and archive matching t
 
 Enable **Automatically organize chats with an agent** in Settings → Plugins → Nested Status. Pause any other filing automation first. After a user turn finishes, the agent uses the title of a visible top-level chat to pick a topic under its project. It can create missing folders or use existing ones only.
 
-The agent does not scan old chats on a schedule or move explicitly filed threads, including those assigned by earlier automations. An unfiled chat needs a title and a new completed turn. Unsupported models are skipped. If the CLI times out after 60 seconds, the chat stays where it is.
+The agent sorts unfiled chats and chats linked directly to the project root, including those created via Nested Status. It preserves manual assignments to subfolders. There is no scheduled scan: a chat needs a title and a new completed turn. Unsupported models are skipped. If the CLI times out after 60 seconds, the chat stays where it is.
 
 ## Requirements
 

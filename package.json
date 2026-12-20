@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-nested-status",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "Organize BB threads and project shortcuts in a dedicated nested folder view.",
   "license": "MIT",
