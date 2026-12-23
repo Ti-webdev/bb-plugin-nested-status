@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { state, attentionFirst, availableStatuses, folderCounts, matchesStatus } from '../lib/status.ts';
+import { state, attentionFirst, availableStatuses, folderCounts, matchesStatus, threadOrders } from '../lib/status.ts';
+
+test('activity includes child status changes, titles sort naturally and manual order survives', () => {
+  const rows = [
+    { displayTitle: 'Chat 10', createdAt: 1, parentThreadId: null, latestAttentionAt: 3, experimental_statusChangedAt: 9 },
+    { displayTitle: 'Chat 2', createdAt: 2, parentThreadId: 'a', latestAttentionAt: 2, experimental_statusChangedAt: 4 },
+  ];
+  for (const name of ['Last activity', 'Title A–Z', 'Newest first']) {
+    assert.deepEqual(rows.toSorted(threadOrders[name]), [rows[1], rows[0]]);
+  }
+  assert.deepEqual(rows.toSorted(threadOrders.Manual), rows);
+  assert.deepEqual(rows.toReversed().sort(threadOrders['Oldest first']), rows);
+});
 
 test('empty and archived-only branches count zero, restored chats keep their ancestors visible', () => {
   const tree = [

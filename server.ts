@@ -17,6 +17,7 @@ const folderSchema = z.object({
   projectIds: z.array(z.string()),
   parentId: z.string().nullable().default(null),
   threadIds: z.array(z.string()).default([]),
+  awaitingFirstThread: z.literal(true).optional(),
 });
 export type Folder = z.infer<typeof folderSchema>;
 
@@ -88,6 +89,9 @@ export default async function plugin(bb: BbPluginApi) {
     return parsed.success ? parsed.data : [];
   }
   async function write(folders: Folder[]): Promise<void> {
+    for (const folder of folders) {
+      if (folder.awaitingFirstThread && folder.threadIds.length) delete folder.awaitingFirstThread;
+    }
     await bb.storage.kv.set(KV_KEY, folders);
     bb.realtime.publish(FOLDERS_CHANGED, {});
   }
@@ -103,6 +107,8 @@ export default async function plugin(bb: BbPluginApi) {
         existing.threadIds = existing.threadIds.filter((id) => id !== threadId);
       }
       folder.threadIds.push(threadId);
+    } else {
+      folder.awaitingFirstThread = true;
     }
     await write([...folders, folder]);
     return folder;
@@ -202,7 +208,7 @@ export default async function plugin(bb: BbPluginApi) {
 
   const settings = bb.settings.define({
     hideEmptyFolders: { type: 'boolean', label: 'Hide empty folders', default: true,
-      description: 'Hide folders with no non-archived threads in them or their subfolders. Turn off to manage empty folders.' },
+      description: 'New folders stay visible until their first thread is filed. Turn off to manage all empty folders.' },
     autoFile: { type: 'boolean', label: 'Automatically organize chats with an agent', default: false,
       description: 'After a user turn, send the thread title and project topic names to the selected CLI. Disable other filing automations first.' },
     currentModel: { type: 'boolean', label: 'Use current chat model', default: true },

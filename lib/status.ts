@@ -45,12 +45,28 @@ export function attentionFirst(a: Thread, b: Thread) {
   return Math.min(state(a).priority, 2) - Math.min(state(b).priority, 2);
 }
 
+function lastActivity(thread: Thread) {
+  return thread.parentThreadId === null ? thread.latestAttentionAt
+    : Math.max(thread.latestAttentionAt, thread.experimental_statusChangedAt);
+}
+
+const titles = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+export const threadOrders: Record<string, (a: Thread, b: Thread) => number> = {
+  'Attention first': attentionFirst,
+  'Last activity': (a, b) => lastActivity(b) - lastActivity(a) || b.createdAt - a.createdAt,
+  'Newest first': (a, b) => b.createdAt - a.createdAt,
+  'Oldest first': (a, b) => a.createdAt - b.createdAt,
+  'Title A–Z': (a, b) => titles.compare(a.displayTitle, b.displayTitle),
+  'Manual': () => 0,
+};
+
 export function folderCounts(tree: { folder: Folder }[], threads: Map<string, Thread>) {
-  const counts = new Map<string, { running: number; attention: number; total: number }>();
+  const counts = new Map<string, { running: number; attention: number; total: number; awaitingFirstThread?: boolean }>();
   for (const { folder } of tree) counts.set(folder.id, { running: 0, attention: 0, total: 0 });
   for (let i = tree.length - 1; i >= 0; i--) {
     const { folder } = tree[i];
     const count = counts.get(folder.id)!;
+    if (folder.awaitingFirstThread && !folder.threadIds.length) count.awaitingFirstThread = true;
     for (const id of folder.threadIds) {
       const thread = threads.get(id);
       if (!thread || thread.isArchived || thread.isHidden) continue;
@@ -62,6 +78,7 @@ export function folderCounts(tree: { folder: Folder }[], threads: Map<string, Th
     if (folder.parentId) {
       const parent = counts.get(folder.parentId)!;
       parent.total += count.total;
+      if (count.awaitingFirstThread) parent.awaitingFirstThread = true;
       parent.running += count.running;
       parent.attention += count.attention;
     }

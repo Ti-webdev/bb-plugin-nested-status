@@ -34,7 +34,7 @@ import { Icon } from "@/components/ui/icon";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { cn } from "@/lib/utils";
 import { folderPins, foldersWithProjects, projectMatches, projectPlacement, sortedPins } from "@/lib/folder-pins";
-import { availableStatuses, attentionFirst, folderCounts, matchesStatus, state } from "@/lib/status";
+import { availableStatuses, threadOrders, folderCounts, matchesStatus, state } from "@/lib/status";
 
 const COLLAPSED_KEY = "bb-plugin-simple-sidebar-folders:collapsed";
 const PINNED_GROUP = "view:pinned";
@@ -51,6 +51,15 @@ interface CreateFolderRequest {
 }
 
 const folderPickerEvents = new EventTarget();
+const FOLDER_DRAG_KIND = 'application/x-nested-status-folder';
+
+function folderBranch(id: string, tree: readonly { folder: Folder }[]) {
+  const ids = new Set([id]);
+  for (const { folder } of tree) {
+    if (folder.parentId !== null && ids.has(folder.parentId)) ids.add(folder.id);
+  }
+  return ids;
+}
 
 type DropSide = "before" | "after";
 
@@ -323,6 +332,7 @@ function FolderHeader({
   collapsed,
   counts,
   editing,
+  onDragStart,
   onToggle,
   onNewThread,
   onOpenMenu,
@@ -335,6 +345,7 @@ function FolderHeader({
   collapsed: boolean;
   counts: { running: number; attention: number; total: number };
   editing: boolean;
+  onDragStart: (event: DragEvent<HTMLButtonElement>) => void;
   onToggle: () => void;
   onNewThread: () => void;
   onOpenMenu: (anchor: DOMRect) => void;
@@ -376,6 +387,9 @@ function FolderHeader({
       ) : (
         <button
           type="button"
+          draggable
+          title="Drag onto another folder to nest"
+          onDragStart={onDragStart}
           aria-expanded={!collapsed}
           onClick={onToggle}
           className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1 text-left uppercase outline-none"
@@ -557,10 +571,7 @@ function FolderMenu({
   const folder = folders.find((candidate) => candidate.id === menu.folderId);
   const siblings = folders.filter((candidate) => candidate.parentId === folder?.parentId);
   const index = folder ? siblings.indexOf(folder) : -1;
-  const descendants = new Set([menu.folderId]);
-  for (const { folder: candidate } of folderTree(folders, new Set())) {
-    if (candidate.parentId !== null && descendants.has(candidate.parentId)) descendants.add(candidate.id);
-  }
+  const descendants = folderBranch(menu.folderId, folderTree(folders, new Set()));
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -867,8 +878,8 @@ interface SearchHit {
   snippet?: string;
 }
 
-function ThreadSearch({ folders, onNavigate, children }: {
-  folders: Folder[]; onNavigate: () => void; children: ReactNode;
+function ThreadSearch({ folders, onNavigate, toolbar, children }: {
+  folders: Folder[]; onNavigate: () => void; toolbar: ReactNode; children: ReactNode;
 }) {
   const sdk = useSdk();
   const navigate = useBbNavigate();
@@ -912,11 +923,14 @@ function ThreadSearch({ folders, onNavigate, children }: {
   }
   const place = groups && projectPlacement(folders);
   return <>
-    <input type="search" value={text} placeholder="Search active and archived threads" aria-label="Search active and archived threads"
-      className="mt-1 mb-1 w-full rounded-md border border-border bg-background px-2 py-1 text-xs focus:-outline-offset-2"
-      onChange={event => setText(event.target.value)} onKeyDown={event => {
-        if (event.key === "Escape") { event.stopPropagation(); setText(""); }
-      }} />
+    <div className="my-1 flex items-center rounded-md border border-border bg-background p-0.5 focus-within:ring-1 focus-within:ring-primary">
+      <input type="search" value={text} placeholder="Search threads" aria-label="Search active and archived threads"
+        className="min-w-0 flex-1 bg-transparent px-1.5 py-1 text-xs outline-none"
+        onChange={event => setText(event.target.value)} onKeyDown={event => {
+          if (event.key === "Escape") { event.stopPropagation(); setText(""); }
+        }} />
+      <div className="flex shrink-0 items-center border-l border-border pl-0.5">{toolbar}</div>
+    </div>
     {!query ? children : failed ? <p role="alert">Search failed.</p>
       : !groups ? <p role="status">Searching…</p>
       : !groups.some(group => group.hits.length) ? <p role="status">No results found</p>
@@ -950,7 +964,9 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [namingParent, setNamingParent] = useState<string | null>(null);
+  const { order, toolbar } = useThreadToolbar('folders');
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [draggedFolder, setDraggedFolder] = useState<Folder | null>(null);
   const [hoverFolderId, setHoverFolderId] = useState<string | null>(null);
   const { requestArchive } = experimental_useThreadRequests();
   const archiveDialog = useRef<HTMLDialogElement>(null);
@@ -974,6 +990,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
     && !(thread.projectId && filedProjects.has(thread.projectId)));
   const pinsByFolder = folderPins(folders, matching);
   const tree = folderTree(folders, collapsed);
+  const draggedBranch = draggedFolder && folderBranch(draggedFolder.id, tree);
   const counts = folderCounts(tree, byId);
 
   const [distributing, setDistributing] = useState(false);
@@ -1017,8 +1034,15 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
   };
   const closeMenu = useCallback(() => setMenu(null), []);
 
+  const reparent = (id: string, parentId: string | null) => {
+    rpc.call('folder_reparent', { id, parentId }).then(({ ok }) => {
+      if (!ok) throw new Error('Cannot move the folder there. Choose another destination.');
+      if (parentId !== null) expand(parentId);
+    }).catch(report);
+  };
   const endDrag = () => {
     setDraggedId(null);
+    setDraggedFolder(null);
     setHoverFolderId(null);
   };
   const placeInFolder = (threadId: string, folderId: string, position?: { anchorId: string; side: DropSide }) => {
@@ -1058,7 +1082,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
 
   return (
     <div className="min-w-0 space-y-2 px-2 pb-3" aria-label="Nested Status" onDragEnd={endDrag}>
-      <ThreadSearch folders={savedFolders} onNavigate={onNavigate}>
+      <ThreadSearch folders={savedFolders} onNavigate={onNavigate} toolbar={toolbar}>
       <StatusFilter threads={activeThreads} {...filters} />
       {status === "ready" && filtering && !matching.length && (
         <p role="status" className="px-1 text-xs text-subtle-foreground">No threads match the selected statuses.</p>
@@ -1066,11 +1090,15 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
       {status === "error" && <p role="status" className="px-1 text-xs">Could not load threads.</p>}
       {pinned.length > 0 && (
         <ThreadGroup title="Pinned" folded={collapsed.has(PINNED_GROUP)} onToggle={() => toggle(PINNED_GROUP)}>
-          {pinned.sort(attentionFirst).map((thread) => row(thread, true))}
+          {pinned.sort(order).map((thread) => row(thread, true))}
         </ThreadGroup>
       )}
-      {tree.filter(({ visible, folder }) => visible && (!(filtering || hideEmpty) || counts.get(folder.id)!.total > 0)).map(({ folder, depth }) => {
+      {tree.filter(({ visible, folder }) => {
+        const count = counts.get(folder.id)!;
+        return visible && ((!filtering && !hideEmpty) || count.total > 0 || count.awaitingFirstThread);
+      }).map(({ folder, depth }) => {
         const isCollapsed = collapsed.has(folder.id);
+        const canNest = draggedFolder && draggedFolder.parentId !== folder.id && !draggedBranch?.has(folder.id);
         const pinIds = pinsByFolder.get(folder.id) ?? [];
         const direct = new Set(folder.threadIds.filter(id => filedIds.has(id)));
         const rowIds = [...pinIds, ...folder.threadIds.filter((id) => !byId.get(id)?.isPinned)];
@@ -1087,7 +1115,9 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
             }}>
             <div className={cn("rounded-md", hoverFolderId === folder.id && "ring-1 ring-inset ring-primary")}
               onDragOver={(event) => {
-                if (!draggedThread || !event.dataTransfer.types.includes(THREAD_DRAG_KIND)) return;
+                if (draggedFolder) {
+                  if (!canNest || !event.dataTransfer.types.includes(FOLDER_DRAG_KIND)) return;
+                } else if (!draggedThread || !event.dataTransfer.types.includes(THREAD_DRAG_KIND)) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
                 setHoverFolderId(folder.id);
@@ -1096,6 +1126,13 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
                 if (leftDropTarget(event)) setHoverFolderId(null);
               }}
               onDrop={(event) => {
+                if (draggedFolder && canNest && event.dataTransfer.getData(FOLDER_DRAG_KIND) === draggedFolder.id) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  endDrag();
+                  reparent(draggedFolder.id, folder.id);
+                  return;
+                }
                 if (!draggedThread || event.dataTransfer.getData(THREAD_DRAG_KIND) !== draggedThread.id) return;
                 event.preventDefault();
                 event.stopPropagation();
@@ -1106,6 +1143,11 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
                 collapsed={isCollapsed}
                 counts={counts.get(folder.id)!}
                 editing={editingId === folder.id}
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = 'move';
+                  event.dataTransfer.setData(FOLDER_DRAG_KIND, folder.id);
+                  setDraggedFolder(folder);
+                }}
                 onToggle={() => toggle(folder.id)}
                 onNewThread={() => newThreadIn(folder.id)}
                 onOpenMenu={(anchor) => setMenu({ folderId: folder.id, anchor })}
@@ -1124,7 +1166,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
             </div>
             {!isCollapsed && (
               <div className="pl-3">
-                {rowIds.map((id) => byId.get(id)).filter((t) => t !== undefined).sort(attentionFirst).map((thread) =>
+                {rowIds.map((id) => byId.get(id)).filter((t) => t !== undefined).sort(order).map((thread) =>
                   row(thread, !thread.isPinned, { id: folder.id, direct: direct.has(thread.id) })
                 )}
                 {folder.projectIds.map((projectId) => {
@@ -1167,7 +1209,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
       })}
       {unfiled.length > 0 && (
         <ThreadGroup title="Unfiled" folded={collapsed.has(UNFILED_GROUP)} onToggle={() => toggle(UNFILED_GROUP)}>
-          {unfiled.sort(attentionFirst).map((thread) => row(thread, true))}
+          {unfiled.sort(order).map((thread) => row(thread, true))}
         </ThreadGroup>
       )}
       <NewFolderRow onCreate={createFolder} />
@@ -1203,10 +1245,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
             expand(menu.folderId);
             rpc.call("thread_assign", { threadId, folderId: menu.folderId }).catch(report);
           }}
-          onReparent={(parentId) => {
-            if (parentId !== null) expand(parentId);
-            rpc.call("folder_reparent", { id: menu.folderId, parentId }).catch(report);
-          }}
+          onReparent={(parentId) => reparent(menu.folderId, parentId)}
           onMove={(direction) => rpc.call("folder_move", { id: menu.folderId, direction }).catch(report)}
           onDelete={() => rpc.call("folder_delete", { id: menu.folderId }).catch(report)}
         />
@@ -1216,16 +1255,51 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
   );
 }
 
-function lastActivity(thread: PluginSidebarThread): number {
-  return thread.parentThreadId === null
-    ? thread.latestAttentionAt
-    : Math.max(thread.latestAttentionAt, thread.experimental_statusChangedAt);
+function useThreadToolbar(view: 'folders' | 'recent') {
+  const rpc = useRpc<typeof rpcContract>();
+  const key = `nested-status:sort:${view}`;
+  const options = Object.keys(threadOrders).filter(name => view === 'folders' || name !== 'Manual');
+  const [sort, setSort] = useState(() => {
+    const fallback = view === 'folders' ? 'Attention first' : 'Last activity';
+    try {
+      const saved = window.localStorage.getItem(key);
+      return saved && options.includes(saved) ? saved : fallback;
+    } catch { return fallback; }
+  });
+  const toolbar = (
+    <div className="flex items-center text-subtle-foreground">
+      <div role="group" aria-label="Thread view" className="flex">
+        {(['recent', 'folders'] as const).map(target => (
+          <button type="button" key={target} aria-pressed={target === view}
+            title={target === 'folders' ? 'Folders' : 'Flat list'}
+            className={cn('inline-flex size-6 items-center justify-center rounded hover:bg-state-hover', target === view && 'bg-state-hover text-primary')}
+            onClick={() => { if (target !== view) rpc.call('view_set', { view: target }).catch(report); }}>
+            <Icon name={target === 'folders' ? 'Folder' : 'List'} className="size-3.5" aria-hidden="true" />
+            <span className="sr-only">{target === 'folders' ? 'Folders' : 'Flat list'}</span>
+          </button>
+        ))}
+      </div>
+      <label className="relative inline-flex size-6 items-center justify-center rounded hover:bg-state-hover focus-within:ring-1 focus-within:ring-primary">
+        <Icon name="ArrowUpDown" className="size-3.5" aria-hidden="true" />
+        <select aria-label="Sort threads" title={`Sort threads: ${sort}`} value={sort}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+          onChange={({ currentTarget: { value } }) => {
+            setSort(value);
+            try { window.localStorage.setItem(key, value); } catch { /* Session only. */ }
+          }}>
+          {options.map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+  return { order: threadOrders[sort], toolbar };
 }
 
 function RecentActivity({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const rpc = useRpc<typeof rpcContract>();
   const folders = useFolders(rpc);
   const [filter, setFilter] = useState<"active" | "archived" | "all">("active");
+  const { order, toolbar } = useThreadToolbar('recent');
   const filters = useStatusFilter();
   const statusFilter = filters.value;
   const { threads, status, experimental_archived: archive } = experimental_useSidebarThreads({
@@ -1236,25 +1310,24 @@ function RecentActivity({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const ordered = threads
     .filter((thread) => !thread.isHidden && (filter === "all" || thread.isArchived === (filter === "archived"))
       && matchesStatus(thread, statusFilter, activeThreadId, filters.hidden))
-    .sort((a, b) => lastActivity(b) - lastActivity(a) || b.createdAt - a.createdAt);
+    .sort(order);
 
   return (
     <section aria-label="Recent Activity" className="min-w-0 px-2 pb-3">
-      <ThreadSearch folders={folders} onNavigate={onNavigate}>
-      <div className="flex items-center justify-between gap-2 px-1 pb-1">
-        <h2 className="text-xs font-semibold">Recent Activity</h2>
+      <ThreadSearch folders={folders} onNavigate={onNavigate} toolbar={<>
         <select aria-label="Filter threads" value={filter}
           onChange={(event) => {
             const value = event.target.value;
             if (value === "active" || value === "archived" || value === "all") setFilter(value);
             if (value === "archived") filters.onChange("");
           }}
-          className="rounded border border-border bg-background px-1 py-0.5 text-xs">
+          className="mr-0.5 shrink-0 cursor-pointer rounded bg-background px-0.5 py-1 text-xs hover:bg-state-hover">
           <option value="active">Active</option>
           <option value="archived">Archived</option>
           <option value="all">All</option>
         </select>
-      </div>
+        {toolbar}
+      </>}>
       {filter !== "archived" && <StatusFilter threads={threads} {...filters} />}
       {ordered.map((thread) => (
         <ThreadRow key={thread.id} thread={thread} provider={providersById.get(thread.providerId)}

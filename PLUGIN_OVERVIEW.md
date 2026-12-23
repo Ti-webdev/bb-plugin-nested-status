@@ -1,7 +1,7 @@
 ## See which threads need you
 
 Collapsed folders count running threads and items that need attention, including
-those in subfolders. Questions and errors appear first. Filter by status or
+those in subfolders. Questions and errors appear first by default. Filter by status or
 hide a status while keeping your current thread visible. Search titles and
 messages across active and archived threads to find a conversation and its folder.
 
@@ -29,8 +29,9 @@ Pinned threads appear in their folder, in each ancestor folder, and in
 
 Choose **Nested Status** in Settings → Appearance → Sidebar. Use **Sidebar
 views** in the footer to switch between Nested Status, Recent Activity, and
-BB’s native Projects and Sections views. Recent Activity orders threads across
-projects by their latest activity and offers Active, Archived, and All filters.
+BB’s native Projects and Sections views. The search bar switches between **Folders** and **Flat list**. Sort by attention, last activity, creation date or title. Each view remembers its own order. Flat list also offers Active, Archived and All filters for browsing; text search always covers both active and archived chats.
+
+Drag a folder onto another folder to move the entire branch. Choose **Manual** in Folders to see your drag-and-drop thread order. New empty folders stay visible until you file the first thread.
 Folder assignments sync through your BB server. Expanded folders are remembered
 on each client.
 

@@ -2,6 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import plugin from "../server.ts";
 import { fileTopic } from '../lib/organizer.ts';
+import { folderCounts } from '../lib/status.ts';
+
+test('new subfolder keeps its branch visible until first filing, without counting a phantom thread', async () => {
+  const rpc = await setup([{ id: 'root', name: 'Work', projectIds: [] }]);
+  const child = await rpc.folder_create({ name: 'New', parentId: 'root' });
+  const counts = async () => folderCounts((await rpc.folders_list()).folders.map(folder => ({ folder })), new Map());
+  const empty = await counts();
+  assert.equal(empty.get('root').awaitingFirstThread, true);
+  assert.equal(empty.get(child.id).awaitingFirstThread, true);
+  assert.equal(empty.get(child.id).total, 0);
+  await rpc.thread_assign({ threadId: 'chat', folderId: child.id });
+  await rpc.thread_assign({ threadId: 'chat', folderId: null });
+  assert.ok(!(await counts()).get(child.id).awaitingFirstThread);
+});
 
 test('agent reuses topics, respects manual moves and can be restricted to existing folders', () => {
   const folders = [];
@@ -57,6 +71,19 @@ test('archiving remembers automatic subfolders and preserves manual placement af
   assert.deepEqual((await rpc.folders_list()).folders.map(f => f.threadIds), [['manual'], ['auto']]);
 });
 
+test('moving a branch preserves its contents and rejects circular drops', async () => {
+  const rpc = await setup();
+  const a = await rpc.folder_create({ name: 'A' });
+  const b = await rpc.folder_create({ name: 'B' });
+  const child = await rpc.folder_create({ name: 'Child', parentId: a.id });
+  await rpc.thread_assign({ threadId: 'chat', folderId: child.id });
+  assert.ok((await rpc.folder_reparent({ id: a.id, parentId: b.id })).ok);
+  for (const parentId of [b.id, child.id]) {
+    assert.equal((await rpc.folder_reparent({ id: b.id, parentId })).ok, false);
+  }
+  const { folders } = await rpc.folders_list();
+  assert.deepEqual(folders.map(f => [f.parentId, f.threadIds]), [[b.id, []], [null, []], [a.id, ['chat']]]);
+});
 test("existing folders retain their project assignments and accept nested folders", async () => {
   const rpc = await setup([{ id: "personal", name: "Personal", projectIds: ["hibe"] }]);
   const subfolder = await rpc.folder_create({ name: "Zashlo", parentId: "personal" });

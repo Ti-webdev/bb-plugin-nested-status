@@ -21,12 +21,14 @@ Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later.
 
 ## Use
 
-Folder counts include visible threads in subfolders, not archived threads or project shortcuts. Turn off **Hide empty folders** in Settings → Plugins → Nested Status to see empty folders and those containing only archived threads.
+Use the icons on the right of the search field to switch between **Folders** and **Flat list** or sort threads. In **Flat list**, the same bar lets you select **Active**, **Archived** or **All**. Each view remembers its sort order on this device. Choose **Manual** in Folders to see your drag-and-drop order.
+
+New folders stay visible until their first thread is filed. Folder counts include visible threads in subfolders, not archived threads or project shortcuts. Turn off **Hide empty folders** in Settings → Plugins → Nested Status to see all empty folders and those containing only archived threads.
 
 Select **Nested Status** under **Settings → Appearance → Sidebar**, or use
 **Sidebar views** in the sidebar footer to switch between Nested Status,
 Recent Activity, Projects, and Sections. Recent Activity shows one list, newest
-activity first, with Active, Archived, and All filters. Projects and Sections
+activity first by default. Text search covers both active and archived threads regardless of the list filter. Projects and Sections
 use BB's bundled thread list.
 
 In Nested Status and Recent Activity, choosing a status replaces the previous
@@ -48,6 +50,7 @@ Manual assignments override both rules. Removing a manual
 assignment restores project placement. Threads without either go to Unfiled.
 Project entries also serve as shortcuts for starting threads.
 
+- Drag a folder heading onto another folder heading to move it there with its threads and subfolders.
 - Drag a thread title into the message composer to mention it without moving the thread.
 - Drag a thread above or below another thread to set its position, including across folders. Drop it on a folder heading to file it at the end of that folder. Drag between pinned rows to update their shared order.
 - Click **+** beside a folder’s **⋯** menu or choose **New thread here** from that menu. The composer shows the destination above the prompt. Pick a project or personal workspace, then send to create the thread in that folder.
@@ -60,7 +63,11 @@ Project entries also serve as shortcuts for starting threads.
   You can also drag an existing project shortcut onto another folder heading.
 - The folder menu also lets you rename, move, or delete it.
 
-## Sidebar and composer screenshots
+## Sidebar views and search
+
+**Flat list** · Browse active and archived threads across projects and choose a sort order.
+
+<img src="screenshots/flat-en.png" width="446" alt="Flat list with the Active filter and view and sort controls in the search bar">
 
 **Folder menu** · Start a thread here, create a subfolder, or collapse an entire branch.
 
@@ -69,18 +76,6 @@ Project entries also serve as shortcuts for starting threads.
 **Search** · Find active and archived threads together.
 
 <img src="screenshots/search-en.png" width="446" alt="Search results for release in active and archived threads">
-
-**New thread here** · The composer shows the destination folder above the prompt.
-
-<img src="screenshots/folder-composer.jpg" width="860" alt="New thread composer targeting the fictional Work folder with the Atlas project selected">
-
-**Thread menu** · Pin or unpin a thread from its **⋯** menu.
-
-<img src="screenshots/thread-menu.jpg" width="405" alt="Thread actions menu showing Unpin and Move to folder">
-
-**Move to folder** · Select **New folder…**, choose a full folder path, or select **Unfiled**.
-
-<img src="screenshots/move-to-folder-menu.jpg" width="690" alt="Move to folder submenu with a folder-plus icon, New folder, and Work / Engineering / Releases selected">
 
 ## Optional folder agent
 
