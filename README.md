@@ -1,16 +1,16 @@
-# Nested Status
+# Thread Organizer
 
 Organize threads and project shortcuts in a dedicated BB sidebar. Folders can contain subfolders, threads, and project shortcuts.
 
-<img src="screenshots/tree-en.png" width="446" alt="Nested Status showing thread statuses, filters and counts for collapsed folders">
+<img src="screenshots/tree-en.png" width="446" alt="Thread Organizer showing thread statuses, filters and counts for collapsed folders">
 
 *Example workspace with fictional projects and threads.*
 
-Folded folders show running (▶) and attention (!) counts including subfolders. Questions and errors appear first. Completed threads keep their position before and after reading.
+Collapsed folders show running and attention counts on the right, including subfolders. Questions and errors appear first. Completed threads keep their position before and after reading.
 
 ## Install
 
-Search for **Nested Status** in the BB Community marketplace after
+Search for **Thread Organizer** in the BB Community marketplace after
 the release is listed. You can also install the tagged release from GitHub.
 
 ```sh
@@ -21,20 +21,20 @@ Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later.
 
 ## Use
 
-A pencil to the right of the status marks an unsent draft on this device. In search results, it appears beside the title.
+A pencil before the title marks an unsent draft on this device. In Settings → Plugins → Thread Organizer, choose **Agent**, **Generated** or **Hidden** for chat icons. Enable **Generate folder icons** separately. Icons are picked locally from Hugeicons using English and Russian keywords in titles. Unmatched chats use a speech bubble; unmatched folders get a consistent symbol based on their name.
 The pencil beside **All** appears when another chat has a draft. Click it to show all chats with drafts, or click it again to clear the filter. **Last activity** uses the latest attention event or status change for both root and child threads, not read or rename times.
 
 Use the icons on the right of the search field to switch between **Folders** and **Flat list** or sort threads. In **Flat list**, the same bar lets you select **Active**, **Archived** or **All**. Each view remembers its sort order on this device. Choose **Manual** in Folders to see your drag-and-drop order.
 
-New folders stay visible until their first thread is filed. Folder counts include visible threads in subfolders, not archived threads or project shortcuts. Turn off **Hide empty folders** in Settings → Plugins → Nested Status to see all empty folders and those containing only archived threads.
+New folders stay visible until their first thread is filed. Folder counts include visible threads in subfolders, not archived threads or project shortcuts. Turn off **Hide empty folders** in Settings → Plugins → Thread Organizer to see all empty folders and those containing only archived threads.
 
-Select **Nested Status** under **Settings → Appearance → Sidebar**, or use
-**Sidebar views** in the sidebar footer to switch between Nested Status,
+Select **Thread Organizer** under **Settings → Appearance → Sidebar**, or use
+**Sidebar views** in the sidebar footer to switch between Thread Organizer,
 Recent Activity, Projects, and Sections. Recent Activity shows one list, newest
 activity first by default. Text search covers both active and archived threads regardless of the list filter. Projects and Sections
 use BB's bundled thread list.
 
-In Nested Status and Recent Activity, choosing a status replaces the previous
+In Thread Organizer and Recent Activity, choosing a status replaces the previous
 selection. Hover over a status and click the eye on its right to hide or restore
 threads with that status. The open thread stays visible even if its status differs.
 Only statuses with visible threads appear,
@@ -53,9 +53,9 @@ Manual assignments override both rules. Removing a manual
 assignment restores project placement. Threads without either go to Unfiled.
 Project entries also serve as shortcuts for starting threads.
 
-- Drag a folder heading onto another folder heading to move it there with its threads and subfolders.
-- Drag a thread title into the message composer to mention it without moving the thread.
-- Drag a thread above or below another thread to set its position, including across folders. Drop it on a folder heading to file it at the end of that folder. Drag between pinned rows to update their shared order.
+- Drop a folder heading near the top or bottom of another heading to reorder it, or in the center to nest it. Drag project shortcuts above or below each other to reorder them.
+- In **Folders**, drag a thread by its icon, title or status with a mouse or trackpad. Press Escape to cancel. On touchscreens, use **Move to folder** instead.
+- Drop a thread above or below another thread to switch to Manual order, including across folders. Drop it on a folder heading to file it without changing the sort mode. Drag between pinned rows to update their shared order.
 - Click **+** beside a folder’s **⋯** menu or choose **New thread here** from that menu. The composer shows the destination above the prompt. Pick a project or personal workspace, then send to create the thread in that folder.
 - A folder’s **⋯** menu has **Collapse all** and **Expand all** for that folder and its subfolders.
 - Hover over a folder and click **Archive** to the right of **⋯** to review and archive matching threads directly in that folder, excluding subfolders.
@@ -86,7 +86,7 @@ Project entries also serve as shortcuts for starting threads.
 
 ## Optional folder agent
 
-In **Settings → Plugins → Nested Status**, enable automatic filing after pausing any other filing automation. After a user turn finishes, the agent classifies a visible top-level chat by title and reuses or creates a topic under its project. Chats linked directly to the project root are eligible, including chats created via Nested Status. Manual assignments to subfolders stay put. This does not bulk-process old chats.
+In **Settings → Plugins → Thread Organizer**, enable automatic filing after pausing any other filing automation. After a user turn finishes, the agent classifies a visible top-level chat by title and reuses or creates a topic under its project. Chats linked directly to the project root are eligible, including chats created via Thread Organizer. Manual assignments to subfolders stay put. This does not bulk-process old chats.
 
 Choose the current chat model or select a provider and model manually. The BB server needs an authenticated Codex, Pi or OMP CLI. The selected provider receives the title, topic names and naming instructions; usage may incur charges. Unsupported chat models are skipped. Disable folder creation to restrict filing to existing project topics.
 ## Storage

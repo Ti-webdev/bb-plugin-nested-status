@@ -115,6 +115,32 @@ test("concurrent writes preserve other changes and a thread has one folder link"
   assert.deepEqual(folders[1].threadIds, []);
 });
 
+test('ordering around a project-derived chat keeps it automatic', async () => {
+  const rpc = await setup([{ id: 'root', name: 'Root', projectIds: ['p'], threadIds: ['a'] }]);
+  for (const side of ['after', 'before']) {
+    const position = { anchorId: 'auto', side, order: ['auto', 'a'] };
+    assert.ok((await rpc.thread_assign({ threadId: 'a', folderId: 'root', position })).ok);
+    const [root] = (await rpc.folders_list()).folders;
+    assert.deepEqual(root.manualOrder, side === 'after' ? ['auto', 'a'] : ['a', 'auto']);
+    assert.deepEqual(root.threadIds, ['a']);
+  }
+});
+
+test('project headers and shortcuts move above and below without losing a subtree', async () => {
+  const rpc = await setup([
+    { id: 'a', name: 'A', projectIds: ['p', 'q'], threadIds: [] },
+    { id: 'b', name: 'B', projectIds: ['r'], threadIds: [] },
+    { id: 'c', name: 'C', parentId: 'a', projectIds: [], threadIds: ['chat'] },
+  ]);
+  for (const side of ['after', 'before']) {
+    assert.ok((await rpc.folder_reparent({ id: 'a', parentId: null, position: { anchorId: 'b', side } })).ok);
+    assert.ok((await rpc.project_assign({ projectId: 'p', folderId: 'a', position: { anchorId: 'q', side } })).ok);
+    const { folders } = await rpc.folders_list();
+    assert.deepEqual(folders.filter(f => !f.parentId).map(f => f.id), side === 'after' ? ['b', 'a'] : ['a', 'b']);
+    assert.deepEqual(folders.find(f => f.id === 'a').projectIds, side === 'after' ? ['q', 'p'] : ['p', 'q']);
+    assert.equal(folders.find(f => f.threadIds.includes('chat')).parentId, 'a');
+  }
+});
 test("thread placement reorders and moves links relative to a current destination row", async () => {
   const rpc = await setup([
     { id: "work", name: "Work", projectIds: [], threadIds: ["a", "b", "c"] },

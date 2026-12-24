@@ -17,6 +17,7 @@ const folderSchema = z.object({
   projectIds: z.array(z.string()),
   parentId: z.string().nullable().default(null),
   threadIds: z.array(z.string()).default([]),
+  manualOrder: z.array(z.string()).optional(),
   awaitingFirstThread: z.literal(true).optional(),
 });
 export type Folder = z.infer<typeof folderSchema>;
@@ -25,10 +26,12 @@ const nameSchema = z.string().trim().min(1).max(80);
 const viewSchema = z.enum(["folders", "recent", "projects", "sections"]);
 export type SidebarView = z.infer<typeof viewSchema>;
 
-const threadPositionSchema = z.object({
+const positionSchema = z.object({
   anchorId: z.string(),
   side: z.enum(["before", "after"]),
 });
+type Position = z.infer<typeof positionSchema>;
+const threadPositionSchema = positionSchema.extend({ order: z.array(z.string()).optional() });
 
 export const rpcContract = defineRpcContract({
   modelGet: { input: z.null(), output: selection },
@@ -62,7 +65,7 @@ export const rpcContract = defineRpcContract({
     output: z.object({ ok: z.boolean() }),
   },
   folder_reparent: {
-    input: z.object({ id: z.string(), parentId: z.string().nullable() }),
+    input: z.object({ id: z.string(), parentId: z.string().nullable(), position: positionSchema.optional() }),
     output: z.object({ ok: z.boolean() }),
   },
   thread_assign: {
@@ -74,7 +77,7 @@ export const rpcContract = defineRpcContract({
     output: z.object({ ok: z.boolean() }),
   },
   project_assign: {
-    input: z.object({ projectId: z.string(), folderId: z.string().nullable() }),
+    input: z.object({ projectId: z.string(), folderId: z.string().nullable(), position: positionSchema.optional() }),
     output: z.object({ ok: z.boolean() }),
   },
 });
@@ -147,20 +150,23 @@ export default async function plugin(bb: BbPluginApi) {
     return true;
   }
   /** Move a project into a folder, or out of every folder with null. */
-  async function assign(projectId: string, folderId: string | null): Promise<boolean> {
+  async function assign(projectId: string, folderId: string | null, position?: Position): Promise<boolean> {
     const folders = await read();
-    if (folderId !== null && !folders.some((folder) => folder.id === folderId)) {
-      return false;
-    }
+    const target = folders.find(f => f.id === folderId);
+    if (folderId !== null && !target) return false;
+    if (position && (projectId === position.anchorId || !target?.projectIds.includes(position.anchorId))) return false;
     for (const folder of folders) {
       folder.projectIds = folder.projectIds.filter((id) => id !== projectId);
-      if (folder.id === folderId) folder.projectIds.push(projectId);
+    }
+    if (target) {
+      const index = position ? target.projectIds.indexOf(position.anchorId) + Number(position.side === 'after') : target.projectIds.length;
+      target.projectIds.splice(index, 0, projectId);
     }
     await write(folders);
     return true;
   }
 
-  async function reparent(id: string, parentId: string | null): Promise<boolean> {
+  async function reparent(id: string, parentId: string | null, position?: Position): Promise<boolean> {
     const folders = await read();
     const byId = new Map(folders.map((folder) => [folder.id, folder]));
     const folder = byId.get(id);
@@ -169,6 +175,12 @@ export default async function plugin(bb: BbPluginApi) {
     for (let parent = parentId; parent !== null; parent = byId.get(parent)?.parentId ?? null) {
       if (visited.has(parent)) return false;
       visited.add(parent);
+    }
+    if (position) {
+      const anchor = byId.get(position.anchorId);
+      if (!anchor || anchor === folder || anchor.parentId !== parentId) return false;
+      folders.splice(folders.indexOf(folder), 1);
+      folders.splice(folders.indexOf(anchor) + Number(position.side === 'after'), 0, folder);
     }
     folder.parentId = parentId;
     await write(folders);
@@ -183,17 +195,23 @@ export default async function plugin(bb: BbPluginApi) {
     const folders = await read();
     const destination = folders.find((folder) => folder.id === folderId);
     if (folderId !== null && !destination) return false;
-    if (position && (!destination?.threadIds.includes(position.anchorId) || position.anchorId === threadId)) {
-      return false;
-    }
+    // Project-derived rows can anchor a drop without becoming manual assignments.
+    if (position && (!destination || position.anchorId === threadId)) return false;
+    if (position && !destination?.threadIds.includes(position.anchorId) &&
+        (!position.order?.includes(position.anchorId) || folders.some(f => f.threadIds.includes(position.anchorId)))) return false;
     for (const folder of folders) {
       folder.threadIds = folder.threadIds.filter((id) => id !== threadId);
+      if (folder.manualOrder) folder.manualOrder = folder.manualOrder.filter(id => id !== threadId);
     }
     if (destination) {
-      const index = position
-        ? destination.threadIds.indexOf(position.anchorId) + (position.side === "after" ? 1 : 0)
-        : destination.threadIds.length;
-      destination.threadIds.splice(index, 0, threadId);
+      const order = position?.order ?? destination.manualOrder;
+      if (order && position && order.includes(position.anchorId)) {
+        const ids = [...new Set(order.filter(id => id !== threadId))];
+        ids.splice(ids.indexOf(position.anchorId) + Number(position.side === 'after'), 0, threadId);
+        destination.manualOrder = ids;
+      }
+      const index = position ? destination.threadIds.indexOf(position.anchorId) : -1;
+      destination.threadIds.splice(index < 0 ? destination.threadIds.length : index + Number(position?.side === 'after'), 0, threadId);
     }
     await write(folders);
     return true;
@@ -207,6 +225,10 @@ export default async function plugin(bb: BbPluginApi) {
   }
 
   const settings = bb.settings.define({
+    chatIcon: { type: 'select', label: 'Chat icon', options: ['Agent', 'Generated', 'Hidden'], default: 'Agent',
+      description: 'Generated picks a matching SVG icon from the chat title locally, without contacting a model.' },
+    folderIcons: { type: 'boolean', label: 'Generate folder icons', default: false,
+      description: 'Choose a matching SVG icon from each folder name.' },
     hideEmptyFolders: { type: 'boolean', label: 'Hide empty folders', default: true,
       description: 'New folders stay visible until their first thread is filed. Turn off to manage all empty folders.' },
     autoFile: { type: 'boolean', label: 'Automatically organize chats with an agent', default: false,
@@ -253,7 +275,7 @@ export default async function plugin(bb: BbPluginApi) {
       const topics = root ? folders.filter(f => f.parentId === root.id && !f.projectIds.length).map(f => f.name) : [];
       if (!topics.length && !prefs.createTopics) return;
       const choice = prefs.currentModel ? turn.choice : await modelGet();
-      if (!choice) return bb.log.warn('No supported chat model for filing. Select a manual model in Nested Status.');
+      if (!choice) return bb.log.warn('No supported chat model for filing. Select a manual model in Thread Organizer.');
       if (job.signal.aborted) return;
       const name = await classify(choice, title, topics, prefs.naming, job.signal);
       await mutate(async () => {
@@ -320,15 +342,15 @@ export default async function plugin(bb: BbPluginApi) {
     view_set: ({ view }) => mutate(() => setView(view)),
     folders_list: async () => ({ folders: await read() }),
     folder_create: ({ name, parentId, threadId }) => mutate(() => create(name, parentId, threadId)),
-    folder_reparent: async ({ id, parentId }) => ({ ok: await mutate(() => reparent(id, parentId)) }),
+    folder_reparent: async ({ id, parentId, position }) => ({ ok: await mutate(() => reparent(id, parentId, position)) }),
     thread_assign: async ({ threadId, folderId, position }) => ({
       ok: await mutate(() => assignThread(threadId, folderId, position)),
     }),
     folder_rename: async ({ id, name }) => ({ ok: await mutate(() => rename(id, name)) }),
     folder_delete: async ({ id }) => ({ ok: await mutate(() => remove(id)) }),
     folder_move: async ({ id, direction }) => ({ ok: await mutate(() => move(id, direction)) }),
-    project_assign: async ({ projectId, folderId }) => ({
-      ok: await mutate(() => assign(projectId, folderId)),
+    project_assign: async ({ projectId, folderId, position }) => ({
+      ok: await mutate(() => assign(projectId, folderId, position)),
     }),
   });
 

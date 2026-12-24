@@ -1,16 +1,16 @@
 {
   "name": "bb-plugin-nested-status",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "description": "Organize BB chats in nested folders or a sortable flat list, search active and archived threads, and optionally file chats by topic with AI.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Ti-webdev/bb-plugin-nested-status.git"
+    "url": "git+https://github.com/Ti-webdev/bb-plugin-thread-organizer.git"
   },
-  "homepage": "https://github.com/Ti-webdev/bb-plugin-nested-status#readme",
+  "homepage": "https://github.com/Ti-webdev/bb-plugin-thread-organizer#readme",
   "bugs": {
-    "url": "https://github.com/Ti-webdev/bb-plugin-nested-status/issues"
+    "url": "https://github.com/Ti-webdev/bb-plugin-thread-organizer/issues"
   },
   "keywords": [
     "bb-plugin",
@@ -26,8 +26,8 @@
     "bbPluginSdk": ">=0.6.216"
   },
   "bb": {
-    "name": "Nested Status",
-    "description": "Organize chats in nested folders, spot unsent drafts, search active and archived threads, and optionally file chats by topic with AI.",
+    "name": "Thread Organizer",
+    "description": "Drag chats between folders, reorder projects, filter drafts and show topic icons. Optional AI filing groups chats by topic.",
     "branding": {
       "icon": "Folder"
     },

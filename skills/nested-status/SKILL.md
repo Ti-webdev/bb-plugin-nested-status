@@ -3,7 +3,7 @@ name: nested-status
 description: Put BB sidebar projects into folders with `bb nested-status`. Use when the user asks to group, file, sort, or tidy sidebar projects, to create, rename, reorder, or delete a sidebar folder, or asks which folder a project is in.
 ---
 
-# Nested Status
+# Thread Organizer
 
 Folders hold subfolders, project shortcuts, and thread links. Moving a link
 never changes the project's files or working directory.

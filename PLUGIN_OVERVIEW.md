@@ -1,6 +1,6 @@
 ## See which threads need you
 
-Look for a pencil to the right of a thread’s status in Folders or Flat list. It marks an unsent draft on this device. Search results show the pencil next to the title.
+A pencil before a chat title marks an unsent draft on this device. Keep agent icons, hide them, or show topic icons chosen locally from chat titles. Folder icons are optional and independent.
 When another chat has a draft, click the pencil next to **All** to show only chats with drafts. **Last activity** includes status changes for both top-level and child threads.
 
 Collapsed folders count running threads and items that need attention, including
@@ -30,11 +30,11 @@ Pinned threads appear in their folder, in each ancestor folder, and in
 
 ## Switch views from the sidebar
 
-Choose **Nested Status** in Settings → Appearance → Sidebar. Use **Sidebar
-views** in the footer to switch between Nested Status, Recent Activity, and
-BB’s native Projects and Sections views. The search bar switches between **Folders** and **Flat list**. Sort by attention, last activity, creation date or title. Each view remembers its own order. Flat list also offers Active, Archived and All filters for browsing; text search always covers both active and archived chats.
+Choose **Thread Organizer** in Settings → Appearance → Sidebar. Switch between **Folders** and **Flat list** in the search bar. Each view remembers its sort order. Flat list offers Active, Archived and All filters. Text search always covers active and archived chats.
 
-Drag a folder onto another folder to move the entire branch. Choose **Manual** in Folders to see your drag-and-drop thread order. New empty folders stay visible until you file the first thread.
+Drag a folder to the center of another heading to nest it, or to the top or bottom edge to reorder it. You can also reorder project shortcuts. New empty folders stay visible until you file the first thread.
+
+In **Folders**, drag a thread by its title, status or icon. Drop it above or below another thread to switch to **Manual** order, or onto a folder heading to keep your current sort. On touchscreens, use **Move to folder**.
 Folder assignments sync through your BB server. Expanded folders are remembered
 on each client.
 
@@ -44,9 +44,9 @@ Use the archive button beside a folder’s menu to review and archive matching t
 
 ## Optional AI filing
 
-Enable **Automatically organize chats with an agent** in Settings → Plugins → Nested Status. Pause any other filing automation first. After a user turn finishes, the agent uses the title of a visible top-level chat to pick a topic under its project. It can create missing folders or use existing ones only.
+Enable **Automatically organize chats with an agent** in Settings → Plugins → Thread Organizer. Pause any other filing automation first. After a user turn finishes, the agent uses the title of a visible top-level chat to pick a topic under its project. It can create missing folders or use existing ones only.
 
-The agent sorts unfiled chats and chats linked directly to the project root, including those created via Nested Status. It preserves manual assignments to subfolders. There is no scheduled scan: a chat needs a title and a new completed turn. Unsupported models are skipped. If the CLI times out after 60 seconds, the chat stays where it is.
+The agent sorts unfiled chats and chats linked directly to the project root, including those created via Thread Organizer. It preserves manual assignments to subfolders. There is no scheduled scan: a chat needs a title and a new completed turn. Unsupported models are skipped. If the CLI times out after 60 seconds, the chat stays where it is.
 
 ## Requirements
 
