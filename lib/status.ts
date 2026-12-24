@@ -34,7 +34,8 @@ export function state(t: Thread) {
   return idle;
 }
 
-export function matchesStatus(thread: Thread, selected: string, activeThreadId: string | null, hidden: readonly string[]) {
+export function matchesStatus(thread: Thread, selected: string, activeThreadId: string | null, hidden: readonly string[], drafts: ReadonlySet<string>) {
+  if (selected === 'Drafts') return drafts.has(thread.id);
   if (thread.id === activeThreadId || (!selected && !hidden.length)) return true;
   const { label } = state(thread);
   return selected ? selected === label : !hidden.includes(label);
@@ -46,8 +47,7 @@ export function attentionFirst(a: Thread, b: Thread) {
 }
 
 function lastActivity(thread: Thread) {
-  return thread.parentThreadId === null ? thread.latestAttentionAt
-    : Math.max(thread.latestAttentionAt, thread.experimental_statusChangedAt);
+  return Math.max(thread.latestAttentionAt, thread.experimental_statusChangedAt);
 }
 
 const titles = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });

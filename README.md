@@ -21,6 +21,9 @@ Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later.
 
 ## Use
 
+A pencil to the right of the status marks an unsent draft on this device. In search results, it appears beside the title.
+The pencil beside **All** appears when another chat has a draft. Click it to show all chats with drafts, or click it again to clear the filter. **Last activity** uses the latest attention event or status change for both root and child threads, not read or rename times.
+
 Use the icons on the right of the search field to switch between **Folders** and **Flat list** or sort threads. In **Flat list**, the same bar lets you select **Active**, **Archived** or **All**. Each view remembers its sort order on this device. Choose **Manual** in Folders to see your drag-and-drop order.
 
 New folders stay visible until their first thread is filed. Folder counts include visible threads in subfolders, not archived threads or project shortcuts. Turn off **Hide empty folders** in Settings → Plugins → Nested Status to see all empty folders and those containing only archived threads.
@@ -69,6 +72,10 @@ Project entries also serve as shortcuts for starting threads.
 
 <img src="screenshots/flat-en.png" width="446" alt="Flat list with the Active filter and view and sort controls in the search bar">
 
+**Drafts** · Select the pencil to show only conversations with unsent messages.
+
+<img src="screenshots/draft-tree-en.png" width="446" alt="Drafts grouped by folder">
+<img src="screenshots/drafts-en.png" width="446" alt="Drafts in the flat list sorted by last activity">
 **Folder menu** · Start a thread here, create a subfolder, or collapse an entire branch.
 
 <img src="screenshots/menu-en.png" width="446" alt="Atlas folder menu with thread and subfolder actions">

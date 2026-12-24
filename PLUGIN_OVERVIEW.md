@@ -1,5 +1,8 @@
 ## See which threads need you
 
+Look for a pencil to the right of a thread’s status in Folders or Flat list. It marks an unsent draft on this device. Search results show the pencil next to the title.
+When another chat has a draft, click the pencil next to **All** to show only chats with drafts. **Last activity** includes status changes for both top-level and child threads.
+
 Collapsed folders count running threads and items that need attention, including
 those in subfolders. Questions and errors appear first by default. Filter by status or
 hide a status while keeping your current thread visible. Search titles and

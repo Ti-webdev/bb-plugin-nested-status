@@ -7,6 +7,9 @@ test('activity includes child status changes, titles sort naturally and manual o
     { displayTitle: 'Chat 10', createdAt: 1, parentThreadId: null, latestAttentionAt: 3, experimental_statusChangedAt: 9 },
     { displayTitle: 'Chat 2', createdAt: 2, parentThreadId: 'a', latestAttentionAt: 2, experimental_statusChangedAt: 4 },
   ];
+  assert.deepEqual(rows.toReversed().sort(threadOrders['Last activity']), rows);
+  rows[0].experimental_statusChangedAt = 1;
+  rows[0].updatedAt = 100;
   for (const name of ['Last activity', 'Title A–Z', 'Newest first']) {
     assert.deepEqual(rows.toSorted(threadOrders[name]), [rows[1], rows[0]]);
   }
@@ -41,7 +44,9 @@ test('only the current status matches until reset', () => {
   const failed = { runtimeStatus: 'error' };
   const archived = { ...failed, isArchived: true };
   const rows = [running, waiting, failed, archived];
-  const visible = (selected, activeId = null, hidden = []) => rows.filter(t => matchesStatus(t, selected, activeId, hidden));
+  const drafts = new Set([rows[1].id]);
+  const visible = (selected, activeId = null, hidden = []) => rows.filter(t => matchesStatus(t, selected, activeId, hidden, drafts));
+  assert.deepEqual(visible('Drafts', rows[0].id), [rows[1]]);
   assert.deepEqual(visible('', 'open', ['Error', 'Awaiting input']), [running, waiting, archived]);
   assert.deepEqual(visible('', null, ['Awaiting input']), [running, failed, archived]);
   assert.deepEqual(visible('Error', 'open'), [waiting, failed]);

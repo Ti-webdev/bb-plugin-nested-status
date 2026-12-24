@@ -18,6 +18,8 @@ import {
   useRealtimeConnectionState,
   useRpc,
   useSdk,
+  useSidebarThreadDraft,
+  useSidebarThreadDraftIds,
   useSettings,
   experimental_ProviderModelPicker as Picker,
   type ExperimentalProviderModelPickerValue as Model,
@@ -705,6 +707,20 @@ function StatusBadge({ thread }: { thread: PluginSidebarThread }) {
   );
 }
 
+function Pencil() {
+  return <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 14l1-4 9-9 3 3-9 9-4 1ZM10 3l3 3M3 10l3 3" />
+  </svg>;
+}
+
+function DraftIcon({ threadId }: { threadId: string }) {
+  const { hasUnsubmittedDraft } = useSidebarThreadDraft(threadId);
+  if (!hasUnsubmittedDraft) return null;
+  return <span role="img" aria-label="Unsent draft" title="Unsent draft" className="inline-flex shrink-0 text-primary">
+    <Pencil />
+  </span>;
+}
+
 function ThreadRow({
   thread, provider, active, shortcut, onNavigate, drag,
 }: {
@@ -770,6 +786,7 @@ function ThreadRow({
         {thread.displayTitle}
       </a>
       <StatusBadge thread={thread} />
+      <DraftIcon threadId={thread.id} />
       {!thread.isArchived && (
         <button type="button" title="Archive" aria-label={`Archive: ${thread.displayTitle}`}
           className="invisible shrink-0 rounded p-0.5 text-subtle-foreground hover:bg-state-hover group-hover/thread:visible"
@@ -816,6 +833,7 @@ function ThreadGroup({
 }
 
 interface StatusFilters {
+  drafts: ReadonlySet<string>;
   value: string;
   onChange: (value: string) => void;
   hidden: string[];
@@ -825,21 +843,28 @@ interface StatusFilters {
 function useStatusFilter(): StatusFilters {
   const [value, onChange] = useState("");
   const [hidden, setHidden] = useState<string[]>([]);
-  return { value, onChange, hidden, setHidden };
+  const drafts = useSidebarThreadDraftIds();
+  return { value, onChange, hidden, setHidden, drafts };
 }
 
-function StatusFilter({ threads, value, onChange, hidden, setHidden }:
-  StatusFilters & { threads: readonly PluginSidebarThread[] }) {
-  const { options, value: valid } = availableStatuses(threads, value);
+function StatusFilter({ threads, activeThreadId, value, onChange, hidden, setHidden, drafts }:
+  StatusFilters & { threads: readonly PluginSidebarThread[]; activeThreadId: string | null }) {
+  const { options, value: status } = availableStatuses(threads, value);
+  const hasDrafts = drafts.size > 0 && threads.some(t => t.id !== activeThreadId && !t.isHidden && drafts.has(t.id));
+  const valid = value === 'Drafts' && hasDrafts ? value : status;
   useEffect(() => {
     if (valid !== value) onChange(valid);
   }, [valid, value, onChange]);
-  if (!options.length) return null;
+  if (!options.length && !hasDrafts) return null;
   const chip = "inline-flex items-center gap-1 rounded-full border border-border px-2 py-1 text-xs hover:bg-state-hover aria-pressed:border-primary aria-pressed:bg-primary/15";
   return (
     <div role="group" aria-label="Thread statuses" className="flex flex-wrap gap-1 pb-1">
       <button type="button" className={chip} aria-pressed={!value && !hidden.length}
         onClick={() => { onChange(""); setHidden([]); }}>All</button>
+      {hasDrafts && <button type="button" className={cn(chip, 'text-primary')} title="Drafts" aria-label="Drafts"
+        aria-pressed={value === 'Drafts'} onClick={() => onChange(value === 'Drafts' ? '' : 'Drafts')}>
+        <Pencil />
+      </button>}
       {options.map(({ label, color }) => {
         const selected = value === label;
         const muted = hidden.includes(label);
@@ -941,7 +966,10 @@ function ThreadSearch({ folders, onNavigate, toolbar, children }: {
             const owner = owners.get(hit.id) ?? place?.(hit.projectId, hit.title)?.id;
             return <button key={hit.id} type="button" className="block w-full rounded-md p-1 text-left hover:bg-state-hover"
               onClick={() => { navigate.toThread(hit.id); setText(""); onNavigate(); }}>
-              <span className="block truncate font-medium">{hit.title}</span>
+              <span className="flex items-center gap-1 font-medium">
+                <span className="truncate">{hit.title}</span>
+                <DraftIcon threadId={hit.id} />
+              </span>
               {hit.snippet && <span className="line-clamp-2 break-words">{hit.snippet}</span>}
               <span className="block truncate text-subtle-foreground">{owner ? paths.get(owner) : "Unfiled"}</span>
             </button>;
@@ -977,7 +1005,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const statusFilter = filters.value;
   const filtering = !!statusFilter || filters.hidden.length > 0;
   const hideEmpty = useSettings().values?.hideEmptyFolders === true;
-  const matching = filtering ? activeThreads.filter((t) => matchesStatus(t, statusFilter, activeThreadId, filters.hidden)) : activeThreads;
+  const matching = filtering ? activeThreads.filter((t) => matchesStatus(t, statusFilter, activeThreadId, filters.hidden, filters.drafts)) : activeThreads;
   const byId = new Map(matching.map((thread) => [thread.id, thread]));
   const draggedThread = draggedId === null ? undefined : byId.get(draggedId);
   const byProject = new Map(projects.map((project) => [project.id, project]));
@@ -1083,7 +1111,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
   return (
     <div className="min-w-0 space-y-2 px-2 pb-3" aria-label="Nested Status" onDragEnd={endDrag}>
       <ThreadSearch folders={savedFolders} onNavigate={onNavigate} toolbar={toolbar}>
-      <StatusFilter threads={activeThreads} {...filters} />
+      <StatusFilter threads={activeThreads} activeThreadId={activeThreadId} {...filters} />
       {status === "ready" && filtering && !matching.length && (
         <p role="status" className="px-1 text-xs text-subtle-foreground">No threads match the selected statuses.</p>
       )}
@@ -1095,7 +1123,7 @@ function SidebarFolders({ activeThreadId, onNavigate }: PluginThreadListProps) {
       )}
       {tree.filter(({ visible, folder }) => {
         const count = counts.get(folder.id)!;
-        return visible && ((!filtering && !hideEmpty) || count.total > 0 || count.awaitingFirstThread);
+        return visible && (count.total > 0 || (!filtering && (!hideEmpty || count.awaitingFirstThread)));
       }).map(({ folder, depth }) => {
         const isCollapsed = collapsed.has(folder.id);
         const canNest = draggedFolder && draggedFolder.parentId !== folder.id && !draggedBranch?.has(folder.id);
@@ -1309,7 +1337,7 @@ function RecentActivity({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const providersById = new Map(providers.map((provider) => [provider.id, provider]));
   const ordered = threads
     .filter((thread) => !thread.isHidden && (filter === "all" || thread.isArchived === (filter === "archived"))
-      && matchesStatus(thread, statusFilter, activeThreadId, filters.hidden))
+      && matchesStatus(thread, statusFilter, activeThreadId, filters.hidden, filters.drafts))
     .sort(order);
 
   return (
@@ -1328,7 +1356,7 @@ function RecentActivity({ activeThreadId, onNavigate }: PluginThreadListProps) {
         </select>
         {toolbar}
       </>}>
-      {filter !== "archived" && <StatusFilter threads={threads} {...filters} />}
+      {filter !== "archived" && <StatusFilter threads={threads} activeThreadId={activeThreadId} {...filters} />}
       {ordered.map((thread) => (
         <ThreadRow key={thread.id} thread={thread} provider={providersById.get(thread.providerId)}
           active={thread.id === activeThreadId} shortcut onNavigate={onNavigate} />
