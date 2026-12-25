@@ -39,6 +39,57 @@ test('only move a root link after a topic is available and preserve manual subfo
   assert.deepEqual(child.threadIds, ['manual', 'a']);
 });
 
+test('filing uses the source or saved BB agent and removes hidden workers even for invalid replies', async () => {
+  const chat = { id: 'chat', visibility: 'visible', title: 'SQL', projectId: 'p', environmentId: 'env' };
+  const source = { providerId: 'custom-a', model: 'model A', reasoningLevel: 'high' };
+  const saved = { providerId: 'custom-b', model: 'model B', reasoningLevel: '', serviceTier: 'fast' };
+  for (const currentModel of [true, false]) {
+    const store = new Map();
+    const events = {}, removed = [], spawned = [];
+    let rpc, dispatch, dispose;
+    await plugin({
+      settings: { define: () => ({ get: async () => ({ autoFile: true, currentModel, createTopics: true, naming: '' }), onChange() {} }) },
+      experimental_hooks: { on(_, fn) { dispatch = fn; } },
+      events: { on(name, fn) { events[name] = fn; } },
+      onDispose(fn) { dispose = fn; },
+      rpc: { register(_, handlers) { rpc = handlers; } },
+      storage: { kv: { get: async key => store.get(key), set: async (key, data) => store.set(key, data) } },
+      cli: { register() {} }, realtime: { publish() {} }, log: { warn() {} },
+      sdk: {
+        providers: { list: async () => [source, saved].map(p => ({ id: p.providerId, available: true, capabilities: { permissionModes: [] } })) },
+        threads: {
+          async spawn(args) { spawned.push(args); return { id: 'worker' }; },
+          async stop() {}, async delete({ threadId }) { removed.push(threadId); return { ok: true }; },
+        },
+      },
+    });
+    await rpc.modelSet(saved);
+    assert.deepEqual(await rpc.modelGet(), saved);
+    for (const text of ['{"topic":"../bad"}', '{"topic":"Database"}']) {
+      dispatch({ thread: chat, project: { name: 'Project' }, initiator: 'user', attempt: 'start-turn', requestedExecution: source });
+      events['thread.idle']({ thread: chat });
+      await new Promise(setImmediate);
+      const worker = spawned.at(-1);
+      assert.equal(worker.visibility, 'hidden');
+      assert.equal(worker.providerId, (currentModel ? source : saved).providerId);
+      assert.equal(worker.model, (currentModel ? source : saved).model);
+      events['experimental_thread.settled']({ thread: { id: 'worker' }, outcome: 'completed', lastAssistantText: text });
+      await new Promise(setImmediate);
+    }
+    const hidden = { ...chat, id: 'worker', visibility: 'hidden', originPluginId: 'nested-status' };
+    const other = { ...chat, id: 'other' };
+    for (const thread of [hidden, other]) {
+      dispatch({ thread, project: { name: 'Project' }, initiator: 'user', attempt: 'start-turn', requestedExecution: source });
+      events['thread.idle']({ thread });
+    }
+    await new Promise(setImmediate);
+    await dispose();
+    assert.deepEqual(spawned.map(job => job.lifecycleOwnerThreadId), ['chat', 'chat', 'other']);
+    assert.deepEqual(removed, ['worker', 'worker', 'worker']);
+    assert.deepEqual((await rpc.folders_list()).folders.map(f => [f.name, f.threadIds]), [['Project', []], ['Database', ['chat']]]);
+  }
+});
+
 async function setup(records = []) {
   let stored = structuredClone(records);
   let rpc;

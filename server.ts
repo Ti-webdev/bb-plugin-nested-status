@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { projectPlacement } from "./lib/folder-pins.ts";
-import { classify, fileTopic, selection } from './lib/organizer.ts';
+import { createClassifier, fileTopic, selection } from './lib/organizer.ts';
 
 const folderSchema = z.object({
   id: z.string(),
@@ -34,7 +34,7 @@ type Position = z.infer<typeof positionSchema>;
 const threadPositionSchema = positionSchema.extend({ order: z.array(z.string()).optional() });
 
 export const rpcContract = defineRpcContract({
-  modelGet: { input: z.null(), output: selection },
+  modelGet: { input: z.null(), output: selection.nullable() },
   modelSet: { input: selection, output: selection },
   view_set: {
     input: z.object({ view: viewSchema }),
@@ -226,20 +226,21 @@ export default async function plugin(bb: BbPluginApi) {
 
   const settings = bb.settings.define({
     chatIcon: { type: 'select', label: 'Chat icon', options: ['Agent', 'Generated', 'Hidden'], default: 'Agent',
-      description: 'Generated picks a matching SVG icon from the chat title locally, without contacting a model.' },
+      description: 'Generated picks a topic icon from the chat title locally.' },
     folderIcons: { type: 'boolean', label: 'Generate folder icons', default: false,
-      description: 'Choose a matching SVG icon from each folder name.' },
+      description: 'Choose a topic icon from each folder name.' },
+    iconStyle: { type: 'select', label: 'Generated icon style', options: ['Outline', 'Color', 'Emoji'], default: 'Outline',
+      description: 'Applies to generated chat and folder icons.' },
     hideEmptyFolders: { type: 'boolean', label: 'Hide empty folders', default: true,
       description: 'New folders stay visible until their first thread is filed. Turn off to manage all empty folders.' },
     autoFile: { type: 'boolean', label: 'Automatically organize chats with an agent', default: false,
-      description: 'After a user turn, send the thread title and project topic names to the selected CLI. Disable other filing automations first.' },
-    currentModel: { type: 'boolean', label: 'Use current chat model', default: true },
+      description: 'Send titles and topic names to a temporary hidden BB chat. Model usage may incur charges. Disable other filing automations first.' },
     createTopics: { type: 'boolean', label: 'Create missing project and topic folders', default: true },
     naming: { type: 'string', label: 'Topic naming instructions', default: 'Use short topic names in the language of the thread title.', experimental_schema: z.string().max(500) },
+    currentModel: { type: 'boolean', label: 'Use current chat agent and model', default: true },
   });
-  const modelGet = async () => selection.parse(await bb.storage.kv.get('organizerModel') ?? {
-    providerId: 'codex', model: 'gpt-6.3-astra', reasoningLevel: 'low',
-  });
+  const classify = createClassifier(bb);
+  const modelGet = async () => selection.nullable().parse(await bb.storage.kv.get('organizerModel') ?? null);
   let prefs = await settings.get();
   const turns = new Map<string, { project: string; choice?: z.infer<typeof selection> }>();
   const active = new Map<string, AbortController>();
@@ -247,7 +248,11 @@ export default async function plugin(bb: BbPluginApi) {
     turns.clear();
     for (const job of active.values()) job.abort();
   }
-  bb.onDispose(cancel);
+  const filingJobs = new Set<Promise<void>>();
+  bb.onDispose(async () => {
+    cancel();
+    await Promise.allSettled(filingJobs);
+  });
   settings.onChange(next => { prefs = next; cancel(); });
   bb.experimental_hooks.on('message.dispatch', ({ thread, project, initiator, requestedExecution, attempt }) => {
     if (prefs.autoFile && attempt === 'start-turn' && initiator === 'user' && !thread.parentThreadId &&
@@ -260,7 +265,7 @@ export default async function plugin(bb: BbPluginApi) {
   for (const event of ['thread.failed', 'thread.deleted', 'thread.archived'] as const) {
     bb.events.on(event, ({ thread }) => { turns.delete(thread.id); active.get(thread.id)?.abort(); });
   }
-  bb.events.on('thread.idle', async ({ thread }) => {
+  bb.events.on('thread.idle', ({ thread }) => {
     const { id, projectId } = thread;
     const turn = turns.get(id);
     turns.delete(id);
@@ -268,25 +273,33 @@ export default async function plugin(bb: BbPluginApi) {
     if (!turn || !title || active.has(id) || thread.archivedAt || thread.deletedAt || thread.visibility !== 'visible') return;
     const job = new AbortController();
     active.set(id, job);
-    try {
+    const signal = AbortSignal.any([job.signal, AbortSignal.timeout(60000)]);
+    // Return from the idle listener before waiting for the worker’s own lifecycle events.
+    const run = (async () => {
       const folders = await read();
       const root = folders.find(f => f.projectIds.includes(projectId));
       if (folders.some(f => f !== root && f.threadIds.includes(id))) return;
       const topics = root ? folders.filter(f => f.parentId === root.id && !f.projectIds.length).map(f => f.name) : [];
       if (!topics.length && !prefs.createTopics) return;
-      const choice = prefs.currentModel ? turn.choice : await modelGet();
-      if (!choice) return bb.log.warn('No supported chat model for filing. Select a manual model in Thread Organizer.');
-      if (job.signal.aborted) return;
-      const name = await classify(choice, title, topics, prefs.naming, job.signal);
+      let choice = prefs.currentModel ? turn.choice : await modelGet();
+      if (prefs.currentModel && !choice) {
+        const options = await bb.sdk.threads.defaultExecutionOptions({ threadId: id, signal });
+        if (options) choice = selection.parse({ ...options, providerId: thread.providerId });
+      }
+      if (!choice) return bb.log.warn('No filing model selected. Check Folder agent settings.');
+      signal.throwIfAborted();
+      const name = await classify(thread, choice, title, topics, prefs.naming, signal);
       await mutate(async () => {
         const latest = await read();
-        if (job.signal.aborted || !prefs.autoFile) return;
+        if (signal.aborted || !prefs.autoFile) return;
         if (root && !latest.some(f => f.id === root.id && f.projectIds.includes(projectId))) return;
         if (fileTopic(latest, projectId, turn.project, id, name, prefs.createTopics)) await write(latest);
       });
-    } catch {
-      if (!job.signal.aborted) bb.log.warn('Could not classify thread. Check the organizer CLI and model.');
-    } finally { active.delete(id); }
+    })().catch(error => {
+      if (!job.signal.aborted) bb.log.warn(signal.aborted ? 'Filing timed out.' :
+        `Filing failed: ${error instanceof SyntaxError || error instanceof z.ZodError ? 'invalid topic response' : 'check BB agent availability and model'}.`);
+    }).finally(() => { active.delete(id); filingJobs.delete(run); });
+    filingJobs.add(run);
   });
 
   async function setView(view: SidebarView) {
@@ -318,6 +331,7 @@ export default async function plugin(bb: BbPluginApi) {
 
   // Freeze automatic placement too, including archives made outside this sidebar.
   bb.events.on("thread.archived", async ({ thread }) => {
+    if (thread.visibility === 'hidden') return;
     const environment = thread.environmentId
       ? await bb.sdk.environments.get({ environmentId: thread.environmentId }).catch(() => null)
       : null;
@@ -334,9 +348,8 @@ export default async function plugin(bb: BbPluginApi) {
   bb.rpc.register(rpcContract, {
     modelGet,
     async modelSet(next) {
-      if (prefs.currentModel) throw new Error('Use current chat model is enabled');
       await bb.storage.kv.set('organizerModel', next);
-      cancel();
+      if (!prefs.currentModel) cancel();
       return next;
     },
     view_set: ({ view }) => mutate(() => setView(view)),

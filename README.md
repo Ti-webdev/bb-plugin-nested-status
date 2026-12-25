@@ -21,7 +21,7 @@ Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later.
 
 ## Use
 
-A pencil before the title marks an unsent draft on this device. In Settings → Plugins → Thread Organizer, choose **Agent**, **Generated** or **Hidden** for chat icons. Enable **Generate folder icons** separately. Icons are picked locally from Hugeicons using English and Russian keywords in titles. Unmatched chats use a speech bubble; unmatched folders get a consistent symbol based on their name.
+A pencil before the title marks an unsent draft on this device. In Thread Organizer settings, choose **Agent**, **Generated** or **Hidden** for chat icons. Enable **Generate folder icons** separately. **Generated icon style** applies to both: Outline (Hugeicons), Color (Flat Color Icons) or Emoji. Topics are matched locally using English and Russian keywords. Unmatched chats use a speech bubble; unmatched folders get a consistent symbol based on their name.
 The pencil beside **All** appears when another chat has a draft. Click it to show all chats with drafts, or click it again to clear the filter. **Last activity** uses the latest attention event or status change for both root and child threads, not read or rename times.
 
 Use the icons on the right of the search field to switch between **Folders** and **Flat list** or sort threads. In **Flat list**, the same bar lets you select **Active**, **Archived** or **All**. Each view remembers its sort order on this device. Choose **Manual** in Folders to see your drag-and-drop order.
@@ -68,7 +68,7 @@ Project entries also serve as shortcuts for starting threads.
 
 ## Sidebar views and search
 
-**Flat list** · Browse active and archived threads across projects and choose a sort order.
+**Flat list** · Pinned chats appear first. The chosen sort applies within each group.
 
 <img src="screenshots/flat-en.png" width="446" alt="Flat list with the Active filter and view and sort controls in the search bar">
 
@@ -88,7 +88,7 @@ Project entries also serve as shortcuts for starting threads.
 
 In **Settings → Plugins → Thread Organizer**, enable automatic filing after pausing any other filing automation. After a user turn finishes, the agent classifies a visible top-level chat by title and reuses or creates a topic under its project. Chats linked directly to the project root are eligible, including chats created via Thread Organizer. Manual assignments to subfolders stay put. This does not bulk-process old chats.
 
-Choose the current chat model or select a provider and model manually. The BB server needs an authenticated Codex, Pi or OMP CLI. The selected provider receives the title, topic names and naming instructions; usage may incur charges. Unsupported chat models are skipped. Disable folder creation to restrict filing to existing project topics.
+Turn off **Use current chat agent and model** to choose **Custom agent and model** directly below the switch. Turning it back on hides the picker and uses the current chat’s agent and model. The agent must be available in BB in the chat’s environment. Filing runs in a temporary hidden chat in that environment, with the agent’s normal project context. It receives the title, topic names and naming instructions; usage may incur charges. The plugin requests no tools, but this is not a sandbox. Disable folder creation to restrict filing to existing project topics.
 ## Storage
 
 - Folders and their projects: plugin storage on the BB server. All clients
@@ -127,8 +127,8 @@ Existing flat folder records are read as top-level folders.
 
 ### Pinning threads
 
-Open the thread’s **⋯** menu and choose **Pin** or **Unpin**. Pinned threads appear
-at the top of their folder, each ancestor folder, and the sidebar’s **Pinned** group.
+Click the pin icon in Flat list or Folders to unpin a thread, or choose **Pin** or **Unpin** from its **⋯** menu. Pinned threads appear
+first in **Flat list** regardless of sort order, and at the top of their folder, each ancestor folder, and the sidebar’s **Pinned** group.
 Unpinning from any copy clears the pin at every level.
 
 ## License

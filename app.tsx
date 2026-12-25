@@ -725,7 +725,11 @@ function Pencil() {
 }
 
 function TopicIcon({ name, folder }: { name: string; folder?: boolean }) {
-  return <HugeiconsIcon icon={topicIcon(name, folder)} aria-hidden="true" size={15} strokeWidth={1.7}
+  const style = useSettings().values?.iconStyle;
+  const [outline, ColorIcon, emoji] = topicIcon(name, folder);
+  if (style === 'Emoji') return <span aria-hidden="true" className="pointer-events-none shrink-0 text-sm leading-none">{emoji}</span>;
+  if (style === 'Color') return <ColorIcon aria-hidden="true" size={16} className="pointer-events-none shrink-0" />;
+  return <HugeiconsIcon icon={outline} aria-hidden="true" size={15} strokeWidth={1.7}
     className="pointer-events-none shrink-0 text-subtle-foreground" />;
 }
 
@@ -733,6 +737,12 @@ function startThreadDrag(event: DragEvent<HTMLElement>, id: string) {
   event.dataTransfer.setData(THREAD_DRAG_KIND, id);
   event.dataTransfer.setData('text/plain', `@thread:${id}`);
   event.dataTransfer.effectAllowed = 'copyMove';
+}
+
+function PinIcon() {
+  return <span role="img" aria-label="Pinned" title="Pinned" className="inline-flex shrink-0 text-primary">
+    <Icon name="Pin" className="size-3.5" aria-hidden="true" />
+  </span>;
 }
 
 function DraftIcon({ threadId }: { threadId: string }) {
@@ -776,6 +786,14 @@ function ThreadRow({
       {icon === 'Generated' ? <TopicIcon name={thread.displayTitle} /> : icon !== 'Hidden' && (
         <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }}
           className="pointer-events-none size-3.5 shrink-0" aria-label={provider?.displayName ?? thread.providerId} />
+      )}
+      {thread.isPinned && (
+        <button type="button" title="Unpin" aria-label={`Unpin: ${thread.displayTitle}`}
+          className="inline-flex shrink-0 cursor-pointer rounded p-0.5 text-primary hover:bg-state-hover"
+          onClick={() => sdk.threads.unpin({ threadId: thread.id }).catch(error =>
+            experimental_showErrorToast({ error, fallbackMessage: "Could not unpin the thread." }))}>
+          <Icon name="Pin" className="size-3.5" aria-hidden="true" />
+        </button>
       )}
       <DraftIcon threadId={thread.id} />
       <a
@@ -909,6 +927,7 @@ interface SearchHit {
   id: string;
   projectId: string;
   title: string;
+  isPinned: boolean;
   snippet?: string;
 }
 
@@ -936,6 +955,7 @@ function ThreadSearch({ folders, onNavigate, toolbar, children }: {
           const { results, total } = response[key];
           const hits = results.filter(({ thread }) => thread.visibility !== "hidden").map(({ thread, matches }) => ({
             id: thread.id, projectId: thread.projectId, title: thread.title ?? thread.titleFallback ?? thread.id,
+            isPinned: thread.pinnedAt != null,
             snippet: matches.find(match => match.sourceKind.endsWith("_message"))?.text,
           }));
           return { label: key === "active" ? "Active" : "Archived", hits, more: total > results.length };
@@ -979,6 +999,7 @@ function ThreadSearch({ folders, onNavigate, toolbar, children }: {
               onClick={() => { navigate.toThread(hit.id); setText(""); onNavigate(); }}>
               <span className="flex items-center gap-1 font-medium">
                 {generated && <TopicIcon name={hit.title} />}
+                {hit.isPinned && <PinIcon />}
                 <DraftIcon threadId={hit.id} />
                 <span className="truncate">{hit.title}</span>
               </span>
@@ -1434,7 +1455,7 @@ function RecentActivity({ activeThreadId, onNavigate }: PluginThreadListProps) {
   const ordered = threads
     .filter((thread) => !thread.isHidden && (filter === "all" || thread.isArchived === (filter === "archived"))
       && matchesStatus(thread, statusFilter, activeThreadId, filters.hidden, filters.drafts))
-    .sort(order);
+    .sort((a, b) => Number(b.isPinned) - Number(a.isPinned) || order(a, b));
 
   return (
     <section aria-label="Recent Activity" className="min-w-0 px-2 pb-3">
@@ -1475,35 +1496,39 @@ function RecentActivity({ activeThreadId, onNavigate }: PluginThreadListProps) {
 }
 
 function OrganizerSettings() {
-  const { values } = useSettings();
+  return useSettings().values?.currentModel === false ? <CustomAgentPicker /> : null;
+}
+
+function CustomAgentPicker() {
   const rpc = useRpc<typeof rpcContract>();
-  const [model, setModel] = useState<Model>();
+  const { providers } = experimental_useProviders();
+  const [model, setModel] = useState<Model | null>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   useEffect(() => { rpc.call('modelGet').then(setModel, () => setError(true)); }, [rpc]);
   async function change(next: Model) {
     setSaving(true);
     try {
-      const { providerId } = next;
-      if (providerId !== 'codex' && providerId !== 'pi' && providerId !== 'acp-omp') {
-        setError(true);
-        return;
-      }
-      setModel(await rpc.call('modelSet', { ...next, providerId }));
+      setModel(await rpc.call('modelSet', next));
       setError(false);
     } catch { setError(true); }
     finally { setSaving(false); }
   }
+  const first = providers.find(p => p.available);
+  const value = model ?? (first && { providerId: first.id, model: '', reasoningLevel: '' });
   return <>
-    <p>Requires Codex, Pi or OMP installed and signed in on the BB server. Model usage may incur charges.</p>
-    {values?.currentModel ? <p>Uses each chat’s model. Unsupported models are skipped.</p>
-      : model && <Picker value={model} onChange={change} allowProviderChange align="start" disabled={saving} />}
-    {error && <p role="alert">Choose a supported provider and model. Settings could not be loaded or saved.</p>}
+    <div className="flex flex-wrap items-center gap-2 py-2">
+      <span>Custom agent and model</span>
+      {model === undefined ? !error && 'Loading…' : value ?
+        <Picker value={value} onChange={change} allowProviderChange align="start" disabled={saving} />
+        : 'No agent available in BB.'}
+    </div>
+    {error && <p role="alert">Settings could not be loaded or saved.</p>}
   </>;
 }
 
 export default definePluginApp((app) => {
-  app.slots.settingsSection({ id: 'organizer', title: 'Folder agent', component: OrganizerSettings });
+  app.slots.settingsSection({ id: 'organizer', component: OrganizerSettings });
   app.slots.navPanel({
     id: FOLDER_COMPOSER_PATH,
     path: FOLDER_COMPOSER_PATH,

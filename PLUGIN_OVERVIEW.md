@@ -1,6 +1,6 @@
 ## See which threads need you
 
-A pencil before a chat title marks an unsent draft on this device. Keep agent icons, hide them, or show topic icons chosen locally from chat titles. Folder icons are optional and independent.
+A pencil before a chat title marks an unsent draft on this device. Keep agent icons, hide them, or show local topic icons. Enable folder icons separately. Choose Outline, Color or Emoji for generated icons.
 When another chat has a draft, click the pencil next to **All** to show only chats with drafts. **Last activity** includes status changes for both top-level and child threads.
 
 Collapsed folders count running threads and items that need attention, including
@@ -26,11 +26,11 @@ Use **Move to folder** from a thread’s menu in any sidebar view to pick an
 existing folder or create one under any parent. Drag threads to reorder them or
 move them between folders. Threads without a folder appear in **Unfiled**.
 Pinned threads appear in their folder, in each ancestor folder, and in
-**Pinned** at the top. Drag a pinned row to change its order in all those places.
+**Pinned** at the top. Drag a pinned row to reorder it. Click its pin in either view to unpin it everywhere.
 
 ## Switch views from the sidebar
 
-Choose **Thread Organizer** in Settings → Appearance → Sidebar. Switch between **Folders** and **Flat list** in the search bar. Each view remembers its sort order. Flat list offers Active, Archived and All filters. Text search always covers active and archived chats.
+Switch between **Folders** and **Flat list** in the search bar. Each remembers its sort order. Flat list shows pinned chats first and offers Active, Archived and All filters. Search covers active and archived chats.
 
 Drag a folder to the center of another heading to nest it, or to the top or bottom edge to reorder it. You can also reorder project shortcuts. New empty folders stay visible until you file the first thread.
 
@@ -46,8 +46,8 @@ Use the archive button beside a folder’s menu to review and archive matching t
 
 Enable **Automatically organize chats with an agent** in Settings → Plugins → Thread Organizer. Pause any other filing automation first. After a user turn finishes, the agent uses the title of a visible top-level chat to pick a topic under its project. It can create missing folders or use existing ones only.
 
-The agent sorts unfiled chats and chats linked directly to the project root, including those created via Thread Organizer. It preserves manual assignments to subfolders. There is no scheduled scan: a chat needs a title and a new completed turn. Unsupported models are skipped. If the CLI times out after 60 seconds, the chat stays where it is.
+After a completed turn, the agent sorts titled chats that are unfiled or in the project root. Manual subfolder assignments stay put. No scheduled scan. On failure or a 60-second timeout, the chat stays where it is.
 
 ## Requirements
 
-Requires BB 0.51 or later and BB Plugin SDK 0.6.216 or later. AI filing is off by default. It requires an authenticated Codex, Pi or OMP CLI on the BB server. Choose the chat model or a separate model. The provider receives the chat title, topic names and naming instructions. Usage may incur charges.
+Requires BB 0.51+ and BB Plugin SDK 0.6.216+. AI filing is off by default. Turn off **Use current chat agent and model** to choose another agent and model available in BB. A temporary hidden chat runs in the project environment with the title, topic names and naming instructions. Usage may incur charges.
